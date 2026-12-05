@@ -4,4 +4,5 @@ local.properties
 keystore/
 *.jks
 *.apk
+!downloads/*.apk
 .DS_Store

@@ -5,7 +5,7 @@ Real-time warehouse logistics tycoon built around KION Group brands (**Baoli**, 
 ## Play & Download
 
 - **Play Online (Web & Mobile Browser):** [https://sebol158.github.io/kion-intralogistics-manager/](https://sebol158.github.io/kion-intralogistics-manager/)
-- **Download Android APK (`v1.0.0`):** [https://github.com/sebol158/kion-intralogistics-manager/releases/latest/download/kion-intralogistics-manager.apk](https://github.com/sebol158/kion-intralogistics-manager/releases/latest/download/kion-intralogistics-manager.apk)
+- **Download Android APK (`v1.0.0`):** [https://sebol158.github.io/kion-intralogistics-manager/downloads/kion-intralogistics-manager.apk](https://sebol158.github.io/kion-intralogistics-manager/downloads/kion-intralogistics-manager.apk)
 
 ## Android Installation
 
