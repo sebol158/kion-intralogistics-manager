@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- KION Crimson Top Accent Bar -->
+    <path
+        android:fillColor="#D91E49"
+        android:pathData="M26,27h56v8h-56z" />
+    <!-- Counterweight & Forklift Chassis (Linde Red) -->
+    <path
+        android:fillColor="#E1251B"
+        android:pathData="M28,60L52,60L55,74L28,74C25,74 23,71 23,67C23,63 25,60 28,60Z" />
+    <!-- Overhead Guard Cabin -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M34,46L50,46L53,60L34,60Z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M33,44h18v3h-18zM33,44h3v16h-3zM49,44h3v16h-3z" />
+    <!-- Lift Mast -->
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M56,39h4v36h-4z" />
+    <!-- Steel Forks -->
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M60,71h22v3h-22z" />
+    <!-- Wooden Euro-Pallet -->
+    <path
+        android:fillColor="#92673D"
+        android:pathData="M62,67h18v4h-18z" />
+    <!-- Cargo Box (STILL Orange / Amber) -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M63,51h16v16h-16z" />
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M63,57h16v2h-16z" />
+    <!-- Wheels -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M33,77m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M52,76m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M33,77m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M52,76m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+</vector>

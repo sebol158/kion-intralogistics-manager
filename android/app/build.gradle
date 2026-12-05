@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+def releaseKeystore = file('../keystore/kion-release.jks')
+def keystorePassword = System.getenv('KION_KEYSTORE_PASSWORD')
+def hasReleaseKeystore = releaseKeystore.exists() && keystorePassword != null && !keystorePassword.isEmpty()
+
+android {
+    namespace 'com.kion.intralogistics'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.kion.intralogistics"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            release {
+                storeFile releaseKeystore
+                storePassword keystorePassword
+                keyAlias System.getenv('KION_KEY_ALIAS') ?: 'kionkey'
+                keyPassword System.getenv('KION_KEY_PASSWORD') ?: keystorePassword
+                v1SigningEnabled true
+                v2SigningEnabled true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig hasReleaseKeystore ? signingConfigs.getByName('release') : signingConfigs.getByName('debug')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.register('syncWebAssets', Copy) {
+    from('../..') {
+        include 'index.html'
+        include 'css/**'
+        include 'js/**'
+    }
+    into layout.projectDirectory.dir('src/main/assets/www')
+}
+
+preBuild.dependsOn(tasks.named('syncWebAssets'))

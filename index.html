@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c1015" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>KION Intralogistics Tycoon — Warehouse Logistics Manager</title>
+  <meta name="description" content="Manage a KION warehouse, buy or lease Baoli, STILL, Linde, and Dematic iGo forklifts, expand modular racks, and maximize 3PL logistics profit." />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <span class="brand-mark">KION</span>
+        <h1 class="brand-title">INTRALOGISTICS MANAGER</h1>
+      </div>
+
+      <div class="telemetry-strip">
+        <div class="metric">
+          <span class="metric-label">Cash Balance</span>
+          <span class="metric-value" id="hud-cash">€50,000</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Today's Profit</span>
+          <span class="metric-value positive" id="hud-profit">+€0</span>
+        </div>
+        <div class="tier-pill">
+          <div class="tier-row">
+            <span id="hud-tier-name">T1 · Starter Depot</span>
+            <span id="hud-tier-pct">0%</span>
+          </div>
+          <div class="tier-bar"><div class="tier-bar-fill" id="hud-tier-bar" style="width:0%"></div></div>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Rack Storage</span>
+          <span class="metric-value" id="hud-storage">0 / 48</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Fleet</span>
+          <span class="metric-value" id="hud-fleet">0</span>
+        </div>
+      </div>
+
+      <div class="controls-strip">
+        <span class="clock-box" id="hud-clock">Day 1 · 08:00</span>
+        <div class="speed-group" role="group" aria-label="Simulation speed">
+          <button class="speed-btn" id="btn-speed-0" data-speed="0" title="Pause" aria-label="Pause simulation">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1" width="2.5" height="8" rx="0.5"/><rect x="6" y="1" width="2.5" height="8" rx="0.5"/></svg>
+          </button>
+          <button class="speed-btn active" id="btn-speed-1" data-speed="1">1x</button>
+          <button class="speed-btn" id="btn-speed-2" data-speed="2">2x</button>
+          <button class="speed-btn" id="btn-speed-4" data-speed="4">4x</button>
+        </div>
+        <button class="icon-btn" id="btn-mute">Sound: ON</button>
+        <button class="icon-btn" id="btn-fit-view">Fit View</button>
+        <button class="icon-btn danger" id="btn-new-game">New Game</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="canvas-stage" aria-label="Warehouse Floor">
+        <div class="stage-banners" id="stage-banners">
+          <div class="tutorial-card" id="tutorial-card">
+            <div class="tutorial-header">
+              <span class="tutorial-title">Day-1 Quick Start Guide</span>
+              <button class="btn btn-sm" id="btn-dismiss-tutorial">Dismiss</button>
+            </div>
+            <ul class="tutorial-steps" id="tutorial-steps"></ul>
+          </div>
+
+          <div class="event-banner" id="event-banner" style="display:none"></div>
+        </div>
+
+        <div class="canvas-viewport" id="canvas-viewport">
+          <canvas id="warehouse-canvas"></canvas>
+
+          <div class="map-fab-group" id="map-fab-group">
+            <button class="map-fab" id="btn-zoom-in" title="Zoom In" aria-label="Zoom In">+</button>
+            <button class="map-fab" id="btn-zoom-out" title="Zoom Out" aria-label="Zoom Out">−</button>
+            <button class="map-fab map-expand-btn" id="btn-expand-map" title="Toggle Map Size">Expand Map</button>
+          </div>
+
+          <div class="canvas-footer-bar">
+            <div class="legend-bar">
+              <span class="legend-item"><span class="swatch" style="background:#0097A7"></span>Baoli</span>
+              <span class="legend-item"><span class="swatch" style="background:#F36F21"></span>STILL</span>
+              <span class="legend-item"><span class="swatch" style="background:#E1251B"></span>Linde MH</span>
+              <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>iGo AGV</span>
+              <span class="legend-item"><span class="swatch" style="background:#3B82F6"></span>Std 1.2t</span>
+              <span class="legend-item"><span class="swatch" style="background:#10B981"></span>Retail 1.5t</span>
+              <span class="legend-item"><span class="swatch" style="background:#E11D48"></span>E-Com 0.8t</span>
+              <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>Heavy 3.5t</span>
+            </div>
+
+            <div class="inspector-pill" id="inspector-pill" style="display:none"></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="drawer" aria-label="Logistics Control Drawer">
+        <nav class="tab-bar" role="tablist">
+          <button class="tab-btn active" id="tab-shop" data-tab="shop">KION Shop</button>
+          <button class="tab-btn" id="tab-fleet" data-tab="fleet">My Trucks</button>
+          <button class="tab-btn" id="tab-contracts" data-tab="contracts">3PL & Orders</button>
+          <button class="tab-btn" id="tab-facility" data-tab="facility">Expand</button>
+          <button class="tab-btn" id="tab-tech" data-tab="tech">Tech & P&L</button>
+        </nav>
+        <div class="drawer-content" id="drawer-content"></div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="game-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 class="modal-title" id="modal-title">Milestone</h2>
+      <p class="card-desc" id="modal-body"></p>
+      <div class="card-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <div class="toast-msg hidden" id="toast-msg" role="status"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/pathfinding.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
