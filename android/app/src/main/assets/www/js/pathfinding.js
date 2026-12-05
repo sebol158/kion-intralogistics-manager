@@ -239,6 +239,7 @@
 
       const cx = curr % COLS;
       const cy = (curr / COLS) | 0;
+      const currCell = grid.cells[curr];
       const prev = cameFrom[curr];
       const prevX = prev >= 0 ? prev % COLS : cx;
       const prevY = prev >= 0 ? (prev / COLS) | 0 : cy;
@@ -251,6 +252,8 @@
         if (closed[nIdx]) continue;
         const cell = grid.cells[nIdx];
         if (!canTraverseCell(cell, truckAccess) && nIdx !== startIdx) continue;
+        // Charger ports on row 18 are vertical pull-in stalls accessed from row 17 apron: prevent sideways cross-traffic
+        if ((currCell.zone === 'CHARGER' || cell.zone === 'CHARGER') && DIRS[d][0] !== 0) continue;
 
         // Slight turn penalty encourages straight highway corridors
         const turning = prev >= 0 && (nx - cx !== cx - prevX || ny - cy !== cy - prevY) ? 0.08 : 0;

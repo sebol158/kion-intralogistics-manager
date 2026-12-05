@@ -564,6 +564,12 @@
         if (chg.occupiedBy[p] === truckId) chg.occupiedBy[p] = null;
       }
     }
+    const trk = state.trucks.find(function (t) {
+      return t.id === truckId;
+    });
+    if (trk) {
+      trk.chargerRef = null;
+    }
   }
 
   function rescueCarriedPallets(state, truck) {
@@ -1025,6 +1031,86 @@
     return n;
   }
 
+  function reconcileChargers(state) {
+    if (!state || !Array.isArray(state.chargers) || !Array.isArray(state.trucks)) return;
+    const claimed = Object.create(null);
+    for (let i = 0; i < state.chargers.length; i++) {
+      const chg = state.chargers[i];
+      if (!Array.isArray(chg.occupiedBy)) chg.occupiedBy = [null, null, null];
+      for (let p = 0; p < chg.occupiedBy.length; p++) {
+        chg.occupiedBy[p] = null;
+      }
+    }
+
+    function claimPort(trk) {
+      const ref = trk.chargerRef;
+      if (!ref || typeof ref.portIdx !== 'number') return false;
+      const chg = state.chargers.find(function (c) {
+        return c.id === ref.chargerId;
+      });
+      if (!chg || !chg.type || ref.portIdx < 0 || ref.portIdx >= chg.portCols.length) return false;
+      const key = chg.id + ':' + ref.portIdx;
+      if (claimed[key]) return false;
+      claimed[key] = trk.id;
+      chg.occupiedBy[ref.portIdx] = trk.id;
+      return true;
+    }
+
+    // Pass 1: priority to trucks already docked & CHARGING
+    for (let i = 0; i < state.trucks.length; i++) {
+      const trk = state.trucks[i];
+      if (trk.status === 'CHARGING') {
+        if (!claimPort(trk)) {
+          trk.chargerRef = null;
+          trk.task = null;
+          trk.path = [];
+          trk.status = 'IDLE';
+          trk.statusLabel = 'Ready';
+        }
+      }
+    }
+
+    // Pass 2: validate trucks en-route to CHARGE and clear stale refs elsewhere
+    for (let i = 0; i < state.trucks.length; i++) {
+      const trk = state.trucks[i];
+      if (trk.status === 'MOVING' && trk.task && trk.task.type === 'CHARGE') {
+        if (!claimPort(trk)) {
+          trk.chargerRef = null;
+          trk.task = null;
+          trk.path = [];
+          trk.status = 'IDLE';
+          trk.statusLabel = 'Ready';
+        }
+      } else if (trk.status !== 'CHARGING') {
+        trk.chargerRef = null;
+      }
+    }
+  }
+
+  function isChargerPortPhysicallyBlocked(state, px, py, excludeTruckId) {
+    for (let i = 0; i < state.trucks.length; i++) {
+      const other = state.trucks[i];
+      if (other.id === excludeTruckId) continue;
+      if (Math.floor(other.x) === px && Math.floor(other.y) === py) return true;
+      if (Math.hypot(other.x - (px + 0.5), other.y - (py + 0.5)) < 0.65) return true;
+    }
+    return false;
+  }
+
+  function countFreeChargerPorts(state, truckId) {
+    let free = 0;
+    for (let i = 0; i < state.chargers.length; i++) {
+      const chg = state.chargers[i];
+      if (!chg.type) continue;
+      for (let p = 0; p < chg.portCols.length; p++) {
+        if (chg.occupiedBy[p] && chg.occupiedBy[p] !== truckId) continue;
+        if (isChargerPortPhysicallyBlocked(state, chg.portCols[p], chg.portRow, truckId)) continue;
+        free += 1;
+      }
+    }
+    return free;
+  }
+
   function findBestChargerForTruck(state, truck) {
     let best = null;
     let bestScore = -1e9;
@@ -1033,9 +1119,10 @@
       if (!chg.type) continue;
       const spec = KION.DATA.CHARGER_TYPES[chg.type];
       for (let p = 0; p < chg.portCols.length; p++) {
-        if (chg.occupiedBy[p]) continue;
+        if (chg.occupiedBy[p] && chg.occupiedBy[p] !== truck.id) continue;
         const px = chg.portCols[p];
         const py = chg.portRow;
+        if (isChargerPortPhysicallyBlocked(state, px, py, truck.id)) continue;
         const dist = Math.abs(px + 0.5 - truck.x) + Math.abs(py + 0.5 - truck.y);
         let score = -dist;
         if (truck.batteryType === 'LIION' && chg.type === 'LIION') score += 50;
@@ -1058,9 +1145,21 @@
   }
 
   function tryAssignCharging(state, truck, isOpportunity) {
+    if (truck.battery >= 99.5) return false;
     const target = findBestChargerForTruck(state, truck);
     if (!target) return false;
-    if (isOpportunity && target.charger.type !== 'LIION') return false;
+    if (isOpportunity) {
+      if (target.charger.type === 'LIION') {
+        const liionOk =
+          (truck.batteryType === 'LIION' && truck.battery < 78) || truck.battery < 50;
+        if (!liionOk) return false;
+      } else {
+        const freePorts = countFreeChargerPorts(state, truck.id);
+        if (!(truck.battery < 50 && (freePorts >= 2 || state.trucks.length <= 2))) {
+          return false;
+        }
+      }
+    }
 
     const path = KION.Pathfinding.findPath(
       state.grid,
@@ -1077,7 +1176,8 @@
     truck.task = {
       type: 'CHARGE',
       phase: 'TO_CHARGER',
-      isOpportunity: isOpportunity,
+      isOpportunity: Boolean(isOpportunity),
+      startBattery: truck.battery,
       targetX: target.col + 0.5,
       targetY: target.row + 0.5
     };
@@ -1087,14 +1187,65 @@
     return true;
   }
 
-  function dispatchTaskForTruck(state, truck) {
-    if (truck.status !== 'IDLE') return;
-
-    // 1. Critical low battery -> seek charger
-    if (truck.battery < 22) {
-      if (tryAssignCharging(state, truck, false)) return;
+  function tryParkOffChargerApron(state, truck, waitingForCharger) {
+    const spots = [
+      { x: 7, y: 16 }, { x: 11, y: 16 }, { x: 15, y: 16 }, { x: 19, y: 16 }, { x: 23, y: 16 },
+      { x: 6, y: 16 }, { x: 24, y: 16 }, { x: 25, y: 16 },
+      { x: 6, y: 9 }, { x: 7, y: 9 }, { x: 24, y: 9 }, { x: 25, y: 9 },
+      { x: 6, y: 8 }, { x: 7, y: 8 }, { x: 24, y: 8 }, { x: 25, y: 8 }
+    ];
+    let best = null;
+    let bestDist = 1e9;
+    for (let i = 0; i < spots.length; i++) {
+      const sp = spots[i];
+      const cx = sp.x + 0.5;
+      const cy = sp.y + 0.5;
+      let occupied = false;
+      for (let t = 0; t < state.trucks.length; t++) {
+        const other = state.trucks[t];
+        if (other.id === truck.id) continue;
+        if (Math.hypot(other.x - cx, other.y - cy) < 0.75) {
+          occupied = true;
+          break;
+        }
+        if (
+          other.task &&
+          other.task.type === 'PARK_STANDBY' &&
+          Math.hypot(other.task.targetX - cx, other.task.targetY - cy) < 0.6
+        ) {
+          occupied = true;
+          break;
+        }
+      }
+      if (occupied) continue;
+      const d = Math.abs(cx - truck.x) + Math.abs(cy - truck.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = sp;
+      }
     }
+    if (!best) return false;
+    const tx = best.x + 0.5;
+    const ty = best.y + 0.5;
+    if (Math.hypot(truck.x - tx, truck.y - ty) < 0.35) {
+      truck.statusLabel = waitingForCharger ? 'Waiting for Charger' : 'Ready';
+      return false;
+    }
+    const path = KION.Pathfinding.findPath(state.grid, truck.x, truck.y, best.x, best.y, truck.access);
+    if (!path) return false;
+    truck.task = {
+      type: 'PARK_STANDBY',
+      waitingForCharger: Boolean(waitingForCharger),
+      targetX: tx,
+      targetY: ty
+    };
+    truck.path = path;
+    truck.status = 'MOVING';
+    truck.statusLabel = waitingForCharger ? 'Queuing for Charger' : 'Clearing Charger';
+    return true;
+  }
 
+  function collectCargoCandidates(state, truck) {
     const candidates = [];
     const role = truck.role || 'AUTO';
     const techBonus = hasTech(state, 'still-nexxt-fleet') ? 1.15 : 1.0;
@@ -1302,20 +1453,45 @@
       }
     }
 
-    if (candidates.length > 0) {
-      candidates.sort(function (a, b) {
-        return b.score - a.score;
-      });
-      for (let i = 0; i < candidates.length; i++) {
-        if (startTask(state, truck, candidates[i])) {
-          return;
+    candidates.sort(function (a, b) {
+      return b.score - a.score;
+    });
+    return candidates;
+  }
+
+  function dispatchTaskForTruck(state, truck) {
+    if (truck.status !== 'IDLE') return;
+
+    // 1. Low battery -> seek free charger port
+    if (truck.battery < 25) {
+      if (tryAssignCharging(state, truck, false)) return;
+      // Do not send critically drained trucks on new cargo hauls when all chargers are busy
+      if (truck.battery <= 14) {
+        if (truck.y >= 17.0 && truck.x >= 7.5 && truck.x <= 24.5) {
+          tryParkOffChargerApron(state, truck, true);
+        } else {
+          truck.statusLabel = 'Waiting for Charger';
         }
+        return;
       }
     }
 
-    // 7. No immediate cargo work -> Opportunity fast charging for Li-Ion trucks below 75%
-    if (truck.batteryType === 'LIION' && truck.battery < 75) {
-      tryAssignCharging(state, truck, true);
+    // 2-6. Normal cargo work
+    const candidates = collectCargoCandidates(state, truck);
+    for (let i = 0; i < candidates.length; i++) {
+      if (startTask(state, truck, candidates[i])) {
+        return;
+      }
+    }
+
+    // 7. No immediate cargo work -> idle opportunity/top-up charging
+    if ((truck.batteryType === 'LIION' && truck.battery < 78) || truck.battery < 50) {
+      if (tryAssignCharging(state, truck, true)) return;
+    }
+
+    // 8. Never leave an idle finished truck parked inside charger stalls or apron
+    if (truck.y >= 17.05 && truck.x >= 7.5 && truck.x <= 24.5) {
+      tryParkOffChargerApron(state, truck, truck.battery < 25);
     }
   }
 
@@ -2061,8 +2237,10 @@
     }
 
     if (truck.status === 'IDLE') {
-      // Tiny idle drain
-      truck.battery = Math.max(0, truck.battery - (realDtSim / truck.batteryCapacitySec) * 4);
+      // Gentle standby drain down to 15% floor while waiting idle
+      if (truck.battery > 15) {
+        truck.battery = Math.max(15, truck.battery - (realDtSim / truck.batteryCapacitySec) * 1.5);
+      }
       dispatchTaskForTruck(state, truck);
       return;
     }
@@ -2071,7 +2249,15 @@
       const chg = state.chargers.find(function (c) {
         return truck.chargerRef && c.id === truck.chargerRef.chargerId;
       });
-      const chgType = chg && chg.type ? KION.DATA.CHARGER_TYPES[chg.type] : KION.DATA.CHARGER_TYPES.LEAD;
+      if (!chg || !chg.type || !truck.chargerRef || chg.occupiedBy[truck.chargerRef.portIdx] !== truck.id) {
+        truck.chargerRef = null;
+        truck.task = null;
+        truck.status = 'IDLE';
+        truck.statusLabel = 'Ready';
+        return;
+      }
+
+      const chgType = KION.DATA.CHARGER_TYPES[chg.type] || KION.DATA.CHARGER_TYPES.LEAD;
       let rateMult = chgType.chargeMultiplier;
       if (truck.batteryType === 'LEAD' && rateMult > 1.2) {
         rateMult = 1.15; // Lead-acid batteries can't accept full Li-Ion fast amps
@@ -2096,23 +2282,29 @@
 
       truck.statusLabel = 'Charging ' + Math.round(truck.battery) + '%';
 
-      // If opportunity charging and battery >= 48%, check if urgent dock work appeared
-      const fullEnough = truck.battery >= 98.5;
-      const abortOpp =
+      // If opportunity charging, only preempt after meaningful gain (>= +10% or >= 85%) and only if this truck actually has compatible cargo work
+      const fullEnough = truck.battery >= 99.8;
+      const gainedSincePlug =
+        truck.battery -
+        (truck.task && typeof truck.task.startBattery === 'number' ? truck.task.startBattery : 0);
+      const abortOpp = Boolean(
         truck.task &&
         truck.task.isOpportunity &&
-        truck.battery >= 48 &&
-        (state.docksIn.some(function (d) { return d.trailer && d.trailer.pallets.length > 0; }) ||
-         state.docksOut.some(function (d) { return d.trailer && d.trailer.loadedPallets.length < d.trailer.requestedCount; }));
+        truck.battery >= 65 &&
+        (gainedSincePlug >= 10 || truck.battery >= 85) &&
+        collectCargoCandidates(state, truck).length > 0
+      );
 
       if (fullEnough || abortOpp || prevBatt >= 99.9) {
-        if (chg && truck.chargerRef) {
-          chg.occupiedBy[truck.chargerRef.portIdx] = null;
+        if (fullEnough || prevBatt >= 99.9) {
+          truck.battery = 100;
         }
+        chg.occupiedBy[truck.chargerRef.portIdx] = null;
         truck.chargerRef = null;
         truck.task = null;
         truck.status = 'IDLE';
-        truck.statusLabel = 'Charged';
+        truck.statusLabel = 'Charged 100%';
+        dispatchTaskForTruck(state, truck);
       }
       return;
     }
@@ -2156,7 +2348,9 @@
       }
 
       const step = effSpeed * realDtSim;
-      truck.battery = Math.max(0, truck.battery - (realDtSim / truck.batteryCapacitySec) * 65);
+      if (!(truck.task && truck.task.type === 'PARK_STANDBY' && truck.task.waitingForCharger)) {
+        truck.battery = Math.max(0, truck.battery - (realDtSim / truck.batteryCapacitySec) * 65);
+      }
 
       // Wear accrual
       const wearMult = truck.serviceContract ? 0.35 : 1.0;
@@ -2199,7 +2393,26 @@
       return;
     }
 
+    if (t.type === 'PARK_STANDBY') {
+      truck.task = null;
+      truck.status = 'IDLE';
+      truck.statusLabel = t.waitingForCharger ? 'Waiting for Charger' : 'Ready';
+      return;
+    }
+
     if (t.type === 'CHARGE') {
+      const chg = state.chargers.find(function (c) {
+        return truck.chargerRef && c.id === truck.chargerRef.chargerId;
+      });
+      if (!chg || !chg.type || !truck.chargerRef || chg.occupiedBy[truck.chargerRef.portIdx] !== truck.id) {
+        truck.chargerRef = null;
+        truck.task = null;
+        truck.status = 'IDLE';
+        truck.statusLabel = 'Ready';
+        return;
+      }
+      truck.x = t.targetX;
+      truck.y = t.targetY;
       truck.status = 'CHARGING';
       truck.angle = Math.PI / 2;
       truck.statusLabel = 'Charging ' + Math.round(truck.battery) + '%';
@@ -2503,7 +2716,8 @@
       state.uiDirty = true;
     }
 
-    // Step trucks
+    // Reconcile charger reservations and step trucks
+    reconcileChargers(state);
     for (let i = 0; i < state.trucks.length; i++) {
       updateTruck(state, state.trucks[i], simSec);
     }
@@ -2547,6 +2761,7 @@
       parsed.popups = [];
       parsed.gridVersion = (parsed.gridVersion || 1) + 1;
       parsed.grid = KION.Pathfinding.createGrid(parsed);
+      reconcileChargers(parsed);
       parsed.uiDirty = true;
       return parsed;
     } catch (_) {
