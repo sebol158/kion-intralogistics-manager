@@ -379,6 +379,7 @@
         });
 
         const svcBtn = document.createElement('button');
+        svcBtn.setAttribute('data-svc-btn', trk.id);
         svcBtn.className = 'btn btn-sm ' + (trk.serviceContract ? 'btn-success' : '');
         svcBtn.textContent = trk.serviceContract ? 'KION Service: ON' : 'Service €110/d';
         svcBtn.addEventListener('click', function () {
@@ -972,30 +973,221 @@
       }
     }
 
+    function buildLeaderboardTableHTML(rows, highlightLatestPlayerId) {
+      let html =
+        '<table class="ladder-table">' +
+          '<thead><tr>' +
+            '<th>Rank</th>' +
+            '<th>Manager</th>' +
+            '<th>Hub Summary</th>' +
+            '<th class="num">Orders</th>' +
+            '<th class="num">Grade</th>' +
+            '<th class="num">7-Day Profit</th>' +
+          '</tr></thead><tbody>';
+
+      rows.forEach(function (r, idx) {
+        const rank = idx + 1;
+        const rankClass = rank <= 3 ? ' rank-' + rank : '';
+        const gradeKey = String(r.grade || 'C').toLowerCase().replace('+', 'p');
+        const isCurrentRun = highlightLatestPlayerId && r.id === highlightLatestPlayerId;
+        const isPlayer = Boolean(r.isPlayer || isCurrentRun);
+        html +=
+          '<tr class="' + (isPlayer ? 'ladder-row-player' : '') + '">' +
+            '<td><span class="rank-badge' + rankClass + '">#' + rank + '</span></td>' +
+            '<td>' + r.name + (isCurrentRun ? '<span class="player-tag">THIS RUN</span>' : isPlayer ? '<span class="player-tag">YOU</span>' : '') + '</td>' +
+            '<td>' + (r.facility || '') + '</td>' +
+            '<td class="num">' + (r.orders || 0) + '</td>' +
+            '<td class="num"><span class="grade-badge grade-' + gradeKey + '">' + (r.grade || 'C') + '</span></td>' +
+            '<td class="num">' + fmtEuro(r.profit || 0) + '</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table>';
+      return html;
+    }
+
+    let modalMode = null;
+    let shownChallengeId = null;
+
+    function closeModal() {
+      modalMode = null;
+      if (els.modalBackdrop) els.modalBackdrop.classList.add('hidden');
+      const mc = document.getElementById('modal-card');
+      if (mc) mc.classList.remove('wide');
+    }
+
+    function openLadderModal(isPostChallenge) {
+      const state = getState();
+      if (!els.modalBackdrop) return;
+      const mc = document.getElementById('modal-card');
+      if (mc) mc.classList.add('wide');
+      modalMode = isPostChallenge ? 'CHALLENGE_END' : 'LADDER';
+
+      const rows = KION.Sim.getLeaderboard();
+      const result = state.challengeResult;
+      const profit = Math.round(state.cumulativeOperatingProfit || 0);
+      const grade = result && result.entry ? result.entry.grade : KION.Sim.computeGrade(profit);
+      const rank = result ? result.rank : null;
+
+      els.modalBackdrop.classList.remove('hidden');
+      els.modalTitle.textContent = isPostChallenge
+        ? '7-Day Executive Challenge Complete!'
+        : 'Executive Profit Challenge · Ladder Board';
+
+      let bodyHtml = '';
+      if (isPostChallenge) {
+        bodyHtml +=
+          '<div class="modal-summary-grid">' +
+            '<div class="modal-stat-box"><span class="spec-k">Ladder Rank</span><span class="spec-v">#' + (rank || '-') + ' of ' + rows.length + '</span></div>' +
+            '<div class="modal-stat-box"><span class="spec-k">Final 7-Day Profit</span><span class="spec-v">' + fmtEuro(profit) + '</span></div>' +
+            '<div class="modal-stat-box"><span class="spec-k">Executive Grade</span><span class="spec-v">' + grade + '</span></div>' +
+            '<div class="modal-stat-box"><span class="spec-k">Orders / Pallets</span><span class="spec-v">' + state.ordersCompleted + ' / ' + state.palletsMoved + '</span></div>' +
+          '</div>' +
+          '<div class="modal-rename-row">' +
+            '<input type="text" id="modal-callsign-input" class="callsign-input" maxlength="18" value="' + KION.Sim.getPlayerName().replace(/"/g, '&quot;') + '" placeholder="Manager Callsign" />' +
+            '<button class="btn btn-sm btn-secondary" id="modal-rename-save">Update Callsign on Ladder</button>' +
+          '</div>';
+      } else {
+        const projectedProfit = fmtEuro(profit);
+        bodyHtml +=
+          '<p class="card-desc" style="margin-bottom:10px">Current run operating profit: <strong>' + projectedProfit + '</strong> (' + grade + ' pace) · Complete 7 days (Day 8 · 08:00) to post your score.</p>';
+      }
+
+      bodyHtml += '<div class="ladder-table-wrap" id="modal-ladder-wrap">' +
+        buildLeaderboardTableHTML(rows, result && result.entry ? result.entry.id : null) +
+      '</div>';
+
+      els.modalBody.innerHTML = bodyHtml;
+      els.modalActions.innerHTML = '';
+
+      if (isPostChallenge) {
+        const renameBtn = document.getElementById('modal-rename-save');
+        const renameInput = document.getElementById('modal-callsign-input');
+        if (renameBtn && renameInput && result && result.entry) {
+          renameBtn.addEventListener('click', function () {
+            KION.Sim.updateLeaderboardEntryName(result.entry.id, renameInput.value);
+            const mainInput = document.getElementById('input-manager-name');
+            if (mainInput) mainInput.value = KION.Sim.getPlayerName();
+            const wrap = document.getElementById('modal-ladder-wrap');
+            if (wrap) wrap.innerHTML = buildLeaderboardTableHTML(KION.Sim.getLeaderboard(), result.entry.id);
+            showToast('Updated callsign to ' + KION.Sim.getPlayerName());
+          });
+        }
+
+        const retryBtn = document.createElement('button');
+        retryBtn.className = 'btn btn-primary';
+        retryBtn.id = 'modal-challenge-retry';
+        retryBtn.textContent = 'Play New 7-Day Challenge';
+        retryBtn.addEventListener('click', function () {
+          closeModal();
+          if (resetGameFn) resetGameFn();
+        });
+
+        const endlessBtn = document.createElement('button');
+        endlessBtn.className = 'btn btn-success';
+        endlessBtn.id = 'modal-challenge-endless';
+        endlessBtn.textContent = 'Continue Endless Mode';
+        endlessBtn.addEventListener('click', function () {
+          state.endlessMode = true;
+          state.speed = 1;
+          closeModal();
+          updateOverlays();
+        });
+
+        const menuBtn = document.createElement('button');
+        menuBtn.className = 'btn';
+        menuBtn.id = 'modal-challenge-menu';
+        menuBtn.textContent = 'Main Menu';
+        menuBtn.addEventListener('click', function () {
+          closeModal();
+          if (typeof goMenuCallback === 'function') goMenuCallback();
+        });
+
+        els.modalActions.appendChild(retryBtn);
+        els.modalActions.appendChild(endlessBtn);
+        els.modalActions.appendChild(menuBtn);
+      } else {
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'btn btn-primary';
+        closeBtn.id = 'modal-ladder-close';
+        closeBtn.textContent = 'Close';
+        closeBtn.addEventListener('click', closeModal);
+        els.modalActions.appendChild(closeBtn);
+      }
+    }
+
+    let goMenuCallback = null;
+
+    const lbBtn = document.getElementById('btn-leaderboard');
+    if (lbBtn) {
+      lbBtn.addEventListener('click', function () {
+        openLadderModal(false);
+      });
+    }
+
     function updateOverlays() {
       const state = getState();
 
-      // Day-1 Onboarding Tutorial
-      if (els.tutorialCard && els.tutorialSteps) {
-        const prevHidden = els.tutorialCard.style.display === 'none';
-        const nextHidden = Boolean(state.tutorialDismissed || state.tutorialStep >= 3);
-        if (nextHidden) {
-          els.tutorialCard.style.display = 'none';
+      // Mode Pill in topbar
+      const modePill = document.getElementById('mode-pill');
+      if (modePill) {
+        if (state.gameMode === 'TUTORIAL') {
+          modePill.textContent = state.tutorialGraduated ? 'ACADEMY · FREE' : 'ACADEMY';
+          modePill.className = 'mode-pill academy';
         } else {
-          els.tutorialCard.style.display = 'block';
-          const steps = [
-            '1. Buy or lease your first KION forklift in KION Shop',
-            '2. Sign a 3PL Contract or accept a Spot Cross-Dock in 3PL & Orders',
-            '3. Watch your fleet unload trailers, rack cargo & earn profit'
-          ];
-          els.tutorialSteps.innerHTML = steps
-            .map(function (s, idx) {
-              const cls = idx < state.tutorialStep ? 'done' : idx === state.tutorialStep ? 'active' : '';
-              return '<li class="tutorial-step ' + cls + '">' + s + '</li>';
-            })
-            .join('');
+          modePill.textContent = state.endlessMode ? 'ENDLESS' : '7-DAY CHALLENGE';
+          modePill.className = 'mode-pill challenge';
         }
-        if (prevHidden !== nextHidden) {
+      }
+
+      // Challenge Countdown & Next Rival Banner
+      const chBanner = document.getElementById('challenge-banner');
+      if (chBanner) {
+        const prevHidden = chBanner.style.display === 'none';
+        const showCh = state.gameMode === 'CHALLENGE';
+        if (!showCh) {
+          chBanner.style.display = 'none';
+        } else {
+          chBanner.style.display = 'flex';
+          const totalH = KION.DATA.CHALLENGE_CONFIG.DURATION_HOURS;
+          const remHours = Math.max(0, totalH - (state.totalHours || 0));
+          const remD = Math.floor(remHours / 24);
+          const remH = Math.floor(remHours % 24);
+          const timeText = state.endlessMode
+            ? 'Endless Overtime'
+            : state.challengeCompleted
+            ? 'Challenge Finished'
+            : remD + 'd ' + (remH < 10 ? '0' : '') + remH + 'h remaining';
+
+          const curProfit = Math.round(state.cumulativeOperatingProfit || 0);
+          const board = KION.Sim.getLeaderboard();
+          let projRank = 1;
+          let nextRival = null;
+          for (let i = 0; i < board.length; i++) {
+            if (curProfit < board[i].profit) {
+              projRank += 1;
+              nextRival = board[i];
+            }
+          }
+          const pct = nextRival
+            ? Math.max(0, Math.min(100, Math.round((curProfit / Math.max(1, nextRival.profit)) * 100)))
+            : 100;
+
+          chBanner.innerHTML =
+            '<div class="challenge-banner-top">' +
+              '<strong>7-Day Executive Challenge</strong>' +
+              '<div class="challenge-stat-group">' +
+                '<span>' + timeText + '</span>' +
+                '<span>7-Day Profit: <strong>' + fmtEuro(curProfit) + '</strong></span>' +
+                '<span>Projected Rank: <strong>#' + projRank + '</strong></span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="challenge-progress-row">' +
+              '<span>' + (nextRival ? 'Next Rival: ' + nextRival.name + ' (' + fmtEuro(nextRival.profit) + ')' : 'Top of the Executive Ladder!') + '</span>' +
+              '<div class="challenge-progress-track"><div class="challenge-progress-fill" style="width:' + pct + '%"></div></div>' +
+              '<span>' + pct + '%</span>' +
+            '</div>';
+        }
+        if (prevHidden !== !showCh) {
           window.dispatchEvent(new Event('resize'));
         }
       }
@@ -1051,36 +1243,52 @@
         els.inspectorPill.style.display = 'none';
       }
 
-      // Victory / Bankruptcy Modal
+      // Bankruptcy / Challenge Finish / Tier 5 Modals
       if (els.modalBackdrop) {
         if (state.bankrupt) {
-          els.modalBackdrop.classList.remove('hidden');
-          els.modalTitle.textContent = 'Depot Insolvent — Bankruptcy';
-          els.modalBody.textContent =
-            'Cash dropped below -€15,000. Review equipment wages, leases, and SLA turnaround, then start a fresh warehouse shift.';
-          els.modalActions.innerHTML = '<button class="btn btn-primary" id="modal-restart">Start New Warehouse</button>';
-          document.getElementById('modal-restart').addEventListener('click', function () {
-            els.modalBackdrop.classList.add('hidden');
-            if (resetGameFn) resetGameFn();
-          });
+          if (modalMode !== 'BANKRUPT') {
+            modalMode = 'BANKRUPT';
+            const mc = document.getElementById('modal-card');
+            if (mc) mc.classList.remove('wide');
+            els.modalBackdrop.classList.remove('hidden');
+            els.modalTitle.textContent = 'Depot Insolvent — Bankruptcy';
+            els.modalBody.textContent =
+              'Cash dropped below -€15,000. Review equipment wages, leases, and SLA turnaround, then start a fresh warehouse shift.';
+            els.modalActions.innerHTML = '<button class="btn btn-primary" id="modal-restart">Start New Warehouse</button>';
+            document.getElementById('modal-restart').addEventListener('click', function () {
+              closeModal();
+              if (resetGameFn) resetGameFn();
+            });
+          }
+        } else if (state.gameMode === 'CHALLENGE' && state.challengeCompleted && !state.endlessMode) {
+          const cid = state.challengeResult && state.challengeResult.entry ? state.challengeResult.entry.id : 'done';
+          if (shownChallengeId !== cid) {
+            shownChallengeId = cid;
+            openLadderModal(true);
+          }
         } else if (state.victoryAchieved && !state.endlessMode) {
-          els.modalBackdrop.classList.remove('hidden');
-          els.modalTitle.textContent = 'Tier 5 Achieved: KION Smart Intralogistics Flagship!';
-          els.modalBody.textContent =
-            'Congratulations! You surpassed €500,000 in operating profit and €25,000/day peak throughput across your KION warehouse network.';
-          els.modalActions.innerHTML =
-            '<button class="btn btn-success" id="modal-endless">Continue in Endless Mode</button>' +
-            '<button class="btn" id="modal-restart-win">Start New Game</button>';
-          document.getElementById('modal-endless').addEventListener('click', function () {
-            state.endlessMode = true;
-            els.modalBackdrop.classList.add('hidden');
-          });
-          document.getElementById('modal-restart-win').addEventListener('click', function () {
-            els.modalBackdrop.classList.add('hidden');
-            if (resetGameFn) resetGameFn();
-          });
-        } else {
-          els.modalBackdrop.classList.add('hidden');
+          if (modalMode !== 'VICTORY' && modalMode !== 'LADDER') {
+            modalMode = 'VICTORY';
+            const mc = document.getElementById('modal-card');
+            if (mc) mc.classList.remove('wide');
+            els.modalBackdrop.classList.remove('hidden');
+            els.modalTitle.textContent = 'Tier 5 Achieved: KION Smart Intralogistics Flagship!';
+            els.modalBody.textContent =
+              'Congratulations! You surpassed €500,000 in operating profit and €25,000/day peak throughput across your KION warehouse network.';
+            els.modalActions.innerHTML =
+              '<button class="btn btn-success" id="modal-endless">Continue in Endless Mode</button>' +
+              '<button class="btn" id="modal-restart-win">Start New Game</button>';
+            document.getElementById('modal-endless').addEventListener('click', function () {
+              state.endlessMode = true;
+              closeModal();
+            });
+            document.getElementById('modal-restart-win').addEventListener('click', function () {
+              closeModal();
+              if (resetGameFn) resetGameFn();
+            });
+          }
+        } else if (modalMode !== 'LADDER') {
+          closeModal();
         }
       }
     }
@@ -1104,7 +1312,12 @@
       renderAll: renderAll,
       tickUI: tickUI,
       setTab: setTab,
+      getActiveTab: function () { return activeTab; },
       showToast: showToast,
+      buildLeaderboardTableHTML: buildLeaderboardTableHTML,
+      openLadderModal: openLadderModal,
+      closeModal: closeModal,
+      setGoMenuCallback: function (fn) { goMenuCallback = fn; },
       onCanvasSelect: function (sel) {
         if (sel && sel.kind === 'TRUCK') {
           activeTab = 'fleet';

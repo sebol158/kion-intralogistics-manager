@@ -814,6 +814,104 @@
     }
   ];
 
+  const CHALLENGE_CONFIG = {
+    DURATION_DAYS: 7,
+    DURATION_HOURS: 168,
+    GRADES: [
+      { grade: 'S+', minProfit: 120000 },
+      { grade: 'S', minProfit: 75000 },
+      { grade: 'A', minProfit: 45000 },
+      { grade: 'B', minProfit: 20000 },
+      { grade: 'C', minProfit: -999999 }
+    ]
+  };
+
+  const DEFAULT_LEADERBOARD = [
+    { id: 'seed-1', name: 'H. Weber', facility: 'Hamburg Flagship', profit: 142500, orders: 34, pallets: 290, grade: 'S+', isSeed: true },
+    { id: 'seed-2', name: 'M. Kowalski', facility: 'Rhein-Main Hub', profit: 96800, orders: 25, pallets: 212, grade: 'S', isSeed: true },
+    { id: 'seed-3', name: 'C. Rossi', facility: 'Milan Cross-Dock', profit: 64200, orders: 18, pallets: 154, grade: 'A', isSeed: true },
+    { id: 'seed-4', name: 'A. Lindqvist', facility: 'Nordic 3PL', profit: 41500, orders: 13, pallets: 108, grade: 'B', isSeed: true },
+    { id: 'seed-5', name: 'J. Novak', facility: 'Aschaffenburg', profit: 24900, orders: 9, pallets: 74, grade: 'B', isSeed: true },
+    { id: 'seed-6', name: 'S. Dubois', facility: 'Lyon Depot', profit: 12400, orders: 5, pallets: 42, grade: 'C', isSeed: true },
+    { id: 'seed-7', name: 'T. Miller', facility: 'Trainee Shift', profit: 4800, orders: 2, pallets: 18, grade: 'C', isSeed: true }
+  ];
+
+  const TUTORIAL_STEPS = [
+    {
+      stepNum: 1,
+      category: 'LAYOUT',
+      title: 'Welcome to the KION Warehouse Floor',
+      actionText: 'Review your depot layout below, then click "Next Step" to begin equipping your shift.',
+      whyText: 'Freight enters West docks (IN-1), flows into Wide-Aisle Racks (A1/B1), and ships East (OUT-1). Electric trucks recharge at bottom stalls (CHG-1). Avoiding dock delays prevents heavy demurrage penalties.',
+      pauseSim: true
+    },
+    {
+      stepNum: 2,
+      category: 'FLEET',
+      title: 'Lease Your First Counterbalance Forklift',
+      actionText: 'Click "Lease €2,475 down" on the Baoli KBE 25 in KION Shop.',
+      whyText: 'A Counterbalance forklift accesses both Level-1 and Level-2 Wide-Aisle racks (all 48 starting slots, vs. 24 for ground-only jacks). Leasing for 15% down preserves €47,525 cash for second trucks and rack expansion.',
+      pauseSim: true
+    },
+    {
+      stepNum: 3,
+      category: 'CONTRACTS',
+      title: 'Open 3PL Client Contracts',
+      actionText: 'Switch to the "3PL & Orders" tab on the management panel.',
+      whyText: 'Every active forklift draws hourly operator wages and daily lease fees even when parked. You need immediate inbound pallet contracts so your fleet stays utilized and profitable.',
+      pauseSim: true
+    },
+    {
+      stepNum: 4,
+      category: 'REVENUE',
+      title: 'Sign Your First 3PL Contract',
+      actionText: 'Click "Sign Contract" on Standard Euro-Pallet 3PL (RheinMain Wholesalers).',
+      whyText: '3PL contracts generate three revenue streams: a €550/day retainer, €45/pallet inbound unloading fees, and €260/pallet outbound fulfillment plus a +25% SLA speed bonus.',
+      pauseSim: true
+    },
+    {
+      stepNum: 5,
+      category: 'OPERATIONS',
+      title: 'Start Shift & Watch Live Rack Putaway',
+      actionTextStart: 'Click "2x" speed in the top bar to unpause the simulation.',
+      actionTextWatch: 'Watch your Baoli KBE 25 unload pallets from IN-1 into Bay A1 (2 pallets completes this step).',
+      whyText: 'Stored pallets earn hourly storage rent every hour they rest in your racks until the client outbound trailer arrives at OUT-1.',
+      pauseSim: false
+    },
+    {
+      stepNum: 6,
+      category: 'CROSS-DOCK',
+      title: 'Accept an Urgent Spot Cross-Dock',
+      actionText: 'Open "3PL & Orders" (if needed) and click "Accept Cross-Dock" on a Spot Order.',
+      whyText: 'Spot Cross-Docks spawn paired IN and OUT trailers at once — forklifts shuttle freight straight across the highway without rack storage for instant cash and a +35% SLA bonus.',
+      pauseSim: true
+    },
+    {
+      stepNum: 7,
+      category: 'SCALING',
+      title: 'Add a High-Speed Li-Ion Pallet Mover',
+      actionText: 'Open "KION Shop" and lease (or buy) the 4.5 t/s Linde T20 SP Fast Pallet Mover.',
+      whyText: 'Mixing a fast Li-Ion low-lift runner with your Counterbalance clears simultaneous cross-docks and dock unloads rapidly without tying up your rack stacker.',
+      pauseSim: true
+    },
+    {
+      stepNum: 8,
+      category: 'MAINTENANCE',
+      title: 'Activate KION Preventive Service',
+      actionText: 'Open "My Trucks" and click "Service €110/d" on one of your active trucks.',
+      whyText: 'Heavy use builds mechanical wear; unserviced trucks break down at 100% wear and halt dock throughput. A €110/day KION Service Contract caps wear at 45% permanently.',
+      pauseSim: true
+    },
+    {
+      stepNum: 9,
+      category: 'GRADUATION',
+      title: 'Inspect Live P&L & Upgrade Path',
+      actionText: 'Open "Tech & P&L" to view today’s operating statement, then launch the 7-Day Challenge or keep practicing.',
+      whyText: 'Track Operating Profit separately from fleet/rack CapEx. Use "Expand" to unlock High-Bay (48t) / VNA (84t) racks & Li-Ion fast chargers, and deploy KION neXXt / Dematic iQ AGVs (€0 driver wages) in Tech.',
+      pauseSim: true
+    }
+  ];
+
   KION.DATA = {
     GRID,
     BRANDS,
@@ -826,6 +924,9 @@
     TECH_UPGRADES,
     CONTRACT_TEMPLATES,
     CAREER_TIERS,
-    DYNAMIC_EVENTS
+    DYNAMIC_EVENTS,
+    CHALLENGE_CONFIG,
+    DEFAULT_LEADERBOARD,
+    TUTORIAL_STEPS
   };
 })();

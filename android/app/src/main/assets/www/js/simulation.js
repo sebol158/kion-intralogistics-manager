@@ -120,8 +120,9 @@
     };
   }
 
-  function createInitialState() {
+  function createInitialState(mode) {
     const DATA = KION.DATA;
+    const gameMode = mode === 'TUTORIAL' ? 'TUTORIAL' : 'CHALLENGE';
 
     const bays = DATA.WAREHOUSE_SLOTS.RACK_BAYS.map(function (b) {
       const bay = {
@@ -196,11 +197,16 @@
 
     const state = {
       version: 1,
+      gameMode: gameMode,
+      guidedStep: 0,
+      tutorialGraduated: false,
+      challengeCompleted: false,
+      challengeResult: null,
       cash: 50000,
       day: 1,
       hour: 8.0,
       totalHours: 0,
-      speed: 1,
+      speed: gameMode === 'TUTORIAL' ? 0 : 1,
       careerTier: 1,
       ordersCompleted: 0,
       palletsMoved: 0,
@@ -236,9 +242,26 @@
       uiDirty: true
     };
 
-    state.availableSpotOrders.push(createSpotOffer(state, false));
-    state.availableSpotOrders.push(createSpotOffer(state, false));
-    pushNotification(state, 'Welcome to KION Intralogistics Tycoon! Buy or lease your first forklift in KION Shop.', 'info');
+    if (gameMode === 'TUTORIAL') {
+      state.availableSpotOrders.push({
+        id: nextId('spot'),
+        title: 'Spot Cross-Dock: 4× STD',
+        cargoType: 'STANDARD',
+        palletCount: 4,
+        payout: 1050,
+        bonus: 370,
+        penalty: 420,
+        slaHours: 9.0,
+        expiresInHours: 24.0,
+        vip: false
+      });
+      state.availableSpotOrders.push(createSpotOffer(state, false));
+      pushNotification(state, 'Academy Shift initialized! Follow the guided coachmarks to launch operations.', 'info');
+    } else {
+      state.availableSpotOrders.push(createSpotOffer(state, false));
+      state.availableSpotOrders.push(createSpotOffer(state, false));
+      pushNotification(state, '7-Day Profit Challenge started! Maximize profit before Day 8 · 08:00 to climb the Ladder.', 'info');
+    }
     return state;
   }
 
@@ -2636,14 +2659,19 @@
     }
 
     // 5. Spot Offer Expiry & Replenishment
+    const isGuidedTutorial = state.gameMode === 'TUTORIAL' && !state.tutorialGraduated;
     for (let i = state.availableSpotOrders.length - 1; i >= 0; i--) {
-      state.availableSpotOrders[i].expiresInHours -= deltaHours;
-      if (state.availableSpotOrders[i].expiresInHours <= 0) {
-        state.availableSpotOrders.splice(i, 1);
-        state.uiDirty = true;
+      if (isGuidedTutorial) {
+        state.availableSpotOrders[i].expiresInHours = Math.max(12, state.availableSpotOrders[i].expiresInHours);
+      } else {
+        state.availableSpotOrders[i].expiresInHours -= deltaHours;
+        if (state.availableSpotOrders[i].expiresInHours <= 0) {
+          state.availableSpotOrders.splice(i, 1);
+          state.uiDirty = true;
+        }
       }
     }
-    if (state.availableSpotOrders.length < 2 && Math.random() < deltaHours * 0.35) {
+    if (state.availableSpotOrders.length < 2 && (isGuidedTutorial || Math.random() < deltaHours * 0.35)) {
       state.availableSpotOrders.push(createSpotOffer(state, false));
       state.uiDirty = true;
     }
@@ -2659,7 +2687,7 @@
     state.nextEventInHours -= deltaHours;
     if (state.nextEventInHours <= 0) {
       state.nextEventInHours = 16 + Math.random() * 14;
-      if (state.day >= 2) {
+      if (state.day >= 2 && !isGuidedTutorial) {
         triggerRandomEvent(state);
       }
     }
@@ -2712,7 +2740,7 @@
       if (state.dayHistory.length > 14) state.dayHistory.length = 14;
       state.dailyLedger = createEmptyLedger();
       checkCareerProgression(state);
-      saveState(state);
+      saveModeState(state);
       state.uiDirty = true;
     }
 
@@ -2724,29 +2752,58 @@
 
     // Step economy & trailers
     stepHourlyEconomy(state, deltaHours);
+
+    // 7-Day Challenge completion check
+    if (
+      state.gameMode === 'CHALLENGE' &&
+      !state.challengeCompleted &&
+      !state.endlessMode &&
+      state.totalHours >= KION.DATA.CHALLENGE_CONFIG.DURATION_HOURS
+    ) {
+      state.day = 8;
+      state.hour = 8.0;
+      state.speed = 0;
+      state.challengeCompleted = true;
+      state.challengeResult = recordLeaderboardRun(state);
+      if (KION.Audio) KION.Audio.playMilestone();
+      pushNotification(
+        state,
+        '7-Day Profit Challenge Finished! Grade ' + state.challengeResult.entry.grade + ' (Rank #' + state.challengeResult.rank + ').',
+        'success'
+      );
+      state.uiDirty = true;
+      saveModeState(state);
+    }
   }
 
   const SAVE_KEY = 'kion_warehouse_save_v1';
 
-  function saveState(state) {
-    try {
-      const copy = Object.assign({}, state);
-      delete copy.grid;
-      delete copy.popups;
-      const serialized = JSON.stringify(copy);
-      try {
-        localStorage.setItem(SAVE_KEY, serialized);
-      } catch (_) {}
-      if (window.AndroidHost && typeof window.AndroidHost.saveState === 'function') {
-        window.AndroidHost.saveState(serialized);
-      }
-      return true;
-    } catch (_) {
-      return false;
+  function computeGrade(profit) {
+    const grades = KION.DATA.CHALLENGE_CONFIG.GRADES;
+    for (let i = 0; i < grades.length; i++) {
+      if (profit >= grades[i].minProfit) return grades[i].grade;
     }
+    return 'C';
   }
 
-  function loadState() {
+  function cloneSeedLeaderboard() {
+    return KION.DATA.DEFAULT_LEADERBOARD.map(function (item) {
+      return Object.assign({}, item);
+    });
+  }
+
+  function createEmptyEnvelope() {
+    return {
+      envelopeVersion: 2,
+      playerName: 'Logistics Mgr',
+      tutorialCompleted: false,
+      tutorialSave: null,
+      challengeSave: null,
+      leaderboard: cloneSeedLeaderboard()
+    };
+  }
+
+  function readRawStorage() {
     try {
       let raw = null;
       if (window.AndroidHost && typeof window.AndroidHost.loadState === 'function') {
@@ -2755,9 +2812,174 @@
       if (!raw) {
         raw = localStorage.getItem(SAVE_KEY);
       }
+      return raw || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeRawStorage(serialized) {
+    try {
+      localStorage.setItem(SAVE_KEY, serialized);
+    } catch (_) {}
+    try {
+      if (window.AndroidHost && typeof window.AndroidHost.saveState === 'function') {
+        window.AndroidHost.saveState(serialized);
+      }
+    } catch (_) {}
+  }
+
+  function sortLeaderboardList(list) {
+    list.sort(function (a, b) {
+      if (b.profit !== a.profit) return b.profit - a.profit;
+      return (b.orders || 0) - (a.orders || 0);
+    });
+    if (list.length > 20) list.length = 20;
+    return list;
+  }
+
+  function loadEnvelope() {
+    const raw = readRawStorage();
+    if (!raw) return createEmptyEnvelope();
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.envelopeVersion === 2) {
+        if (!Array.isArray(parsed.leaderboard) || parsed.leaderboard.length === 0) {
+          parsed.leaderboard = cloneSeedLeaderboard();
+        }
+        sortLeaderboardList(parsed.leaderboard);
+        return parsed;
+      }
+      // Migrate legacy v1 save into challengeSave
+      if (parsed && parsed.version === 1 && Array.isArray(parsed.bays)) {
+        parsed.gameMode = parsed.gameMode || 'CHALLENGE';
+        const env = createEmptyEnvelope();
+        env.challengeSave = JSON.stringify(parsed);
+        saveEnvelope(env);
+        return env;
+      }
+    } catch (_) {}
+    return createEmptyEnvelope();
+  }
+
+  function saveEnvelope(env) {
+    try {
+      const serialized = JSON.stringify(env);
+      writeRawStorage(serialized);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function sanitizePlayerName(name) {
+    const clean = String(name || '').trim().slice(0, 18);
+    return clean || 'Logistics Mgr';
+  }
+
+  function getPlayerName() {
+    return loadEnvelope().playerName || 'Logistics Mgr';
+  }
+
+  function setPlayerName(name) {
+    const env = loadEnvelope();
+    env.playerName = sanitizePlayerName(name);
+    saveEnvelope(env);
+    return env.playerName;
+  }
+
+  function isTutorialCompleted() {
+    return Boolean(loadEnvelope().tutorialCompleted);
+  }
+
+  function markTutorialCompleted() {
+    const env = loadEnvelope();
+    env.tutorialCompleted = true;
+    saveEnvelope(env);
+  }
+
+  function getLeaderboard() {
+    const env = loadEnvelope();
+    return sortLeaderboardList(env.leaderboard).map(function (row) {
+      return Object.assign({}, row);
+    });
+  }
+
+  function recordLeaderboardRun(state, overrideName) {
+    const env = loadEnvelope();
+    const profit = Math.round(state.cumulativeOperatingProfit || 0);
+    const name = overrideName ? sanitizePlayerName(overrideName) : (env.playerName || 'Logistics Mgr');
+    env.playerName = name;
+
+    const entry = {
+      id: nextId('lb'),
+      name: name,
+      facility: (state.trucks ? state.trucks.length : 0) + ' Trucks · T' + (state.careerTier || 1),
+      profit: profit,
+      orders: state.ordersCompleted || 0,
+      pallets: state.palletsMoved || 0,
+      grade: computeGrade(profit),
+      isPlayer: true,
+      day: state.day || 8
+    };
+
+    env.leaderboard.push(entry);
+    sortLeaderboardList(env.leaderboard);
+    saveEnvelope(env);
+
+    const rankIdx = env.leaderboard.findIndex(function (r) {
+      return r.id === entry.id;
+    });
+    return {
+      entry: Object.assign({}, entry),
+      rank: rankIdx === -1 ? env.leaderboard.length : rankIdx + 1,
+      totalEntries: env.leaderboard.length
+    };
+  }
+
+  function updateLeaderboardEntryName(entryId, newName) {
+    const clean = sanitizePlayerName(newName);
+    const env = loadEnvelope();
+    env.playerName = clean;
+    for (let i = 0; i < env.leaderboard.length; i++) {
+      if (env.leaderboard[i].id === entryId) {
+        env.leaderboard[i].name = clean;
+      }
+    }
+    saveEnvelope(env);
+    return clean;
+  }
+
+  function saveModeState(state) {
+    try {
+      if (!state) return false;
+      const env = loadEnvelope();
+      const copy = Object.assign({}, state);
+      delete copy.grid;
+      delete copy.popups;
+      const serialized = JSON.stringify(copy);
+      if (state.gameMode === 'TUTORIAL') {
+        env.tutorialSave = serialized;
+      } else {
+        env.challengeSave = serialized;
+      }
+      return saveEnvelope(env);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function loadModeState(mode) {
+    try {
+      const env = loadEnvelope();
+      const raw = mode === 'TUTORIAL' ? env.tutorialSave : env.challengeSave;
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.bays)) return null;
+      parsed.gameMode = mode === 'TUTORIAL' ? 'TUTORIAL' : 'CHALLENGE';
+      if (typeof parsed.guidedStep !== 'number') parsed.guidedStep = 0;
+      parsed.tutorialGraduated = Boolean(parsed.tutorialGraduated);
+      parsed.challengeCompleted = Boolean(parsed.challengeCompleted);
       parsed.popups = [];
       parsed.gridVersion = (parsed.gridVersion || 1) + 1;
       parsed.grid = KION.Pathfinding.createGrid(parsed);
@@ -2769,15 +2991,45 @@
     }
   }
 
-  function clearSavedState() {
+  function getSavedModeSummary(mode) {
+    const parsed = loadModeState(mode);
+    if (!parsed) return null;
+    return {
+      exists: true,
+      day: parsed.day || 1,
+      hour: parsed.hour || 8,
+      cash: Math.round(parsed.cash || 0),
+      profit: Math.round(parsed.cumulativeOperatingProfit || 0),
+      fleet: parsed.trucks ? parsed.trucks.length : 0,
+      guidedStep: parsed.guidedStep || 0,
+      tutorialGraduated: Boolean(parsed.tutorialGraduated),
+      challengeCompleted: Boolean(parsed.challengeCompleted)
+    };
+  }
+
+  function clearModeState(mode) {
     try {
-      localStorage.removeItem(SAVE_KEY);
-    } catch (_) {}
-    try {
-      if (window.AndroidHost && typeof window.AndroidHost.clearState === 'function') {
-        window.AndroidHost.clearState();
+      const env = loadEnvelope();
+      if (mode === 'TUTORIAL') env.tutorialSave = null;
+      else if (mode === 'CHALLENGE') env.challengeSave = null;
+      else {
+        env.tutorialSave = null;
+        env.challengeSave = null;
       }
+      saveEnvelope(env);
     } catch (_) {}
+  }
+
+  function saveState(state) {
+    return saveModeState(state);
+  }
+
+  function loadState(mode) {
+    return loadModeState(mode || 'CHALLENGE');
+  }
+
+  function clearSavedState(mode) {
+    clearModeState(mode || 'CHALLENGE');
   }
 
   KION.Sim = {
@@ -2800,6 +3052,18 @@
     ledgerRevenue: ledgerRevenue,
     ledgerOpex: ledgerOpex,
     ledgerOperatingProfit: ledgerOperatingProfit,
+    computeGrade: computeGrade,
+    getPlayerName: getPlayerName,
+    setPlayerName: setPlayerName,
+    isTutorialCompleted: isTutorialCompleted,
+    markTutorialCompleted: markTutorialCompleted,
+    getLeaderboard: getLeaderboard,
+    recordLeaderboardRun: recordLeaderboardRun,
+    updateLeaderboardEntryName: updateLeaderboardEntryName,
+    saveModeState: saveModeState,
+    loadModeState: loadModeState,
+    getSavedModeSummary: getSavedModeSummary,
+    clearModeState: clearModeState,
     saveState: saveState,
     loadState: loadState,
     clearSavedState: clearSavedState

@@ -9,6 +9,7 @@ const jsOrder = [
   'js/pathfinding.js',
   'js/simulation.js',
   'js/renderer.js',
+  'js/tutorial.js',
   'js/ui.js',
   'js/main.js'
 ];

@@ -10,11 +10,84 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <section class="start-screen" id="start-screen" aria-label="Game Mode Selection">
+    <div class="start-container">
+      <header class="start-header">
+        <div class="start-brand">
+          <span class="brand-mark brand-mark-lg">KION</span>
+          <div>
+            <h1 class="start-title">KION Intralogistics Manager</h1>
+            <p class="start-subtitle">Equip multi-brand forklifts, dispatch 3PL freight, and scale an automated distribution hub.</p>
+          </div>
+        </div>
+        <div class="start-profile">
+          <label class="callsign-label" for="input-manager-name">
+            <span>Manager Callsign</span>
+            <input type="text" id="input-manager-name" class="callsign-input" maxlength="18" placeholder="Logistics Mgr" autocomplete="off" />
+          </label>
+          <button class="icon-btn" id="btn-start-mute">Sound: ON</button>
+        </div>
+      </header>
+
+      <div class="mode-grid">
+        <article class="mode-card" id="card-mode-tutorial">
+          <div class="mode-card-top">
+            <span class="mode-eyebrow mode-eyebrow-academy">GAME 1 · GUIDED ACADEMY</span>
+            <span class="mode-status-tag" id="tutorial-status-badge">Recommended First</span>
+          </div>
+          <h2 class="mode-heading">Interactive Warehouse Tutorial</h2>
+          <p class="mode-desc">Step-by-step interactive coach that pauses the depot, highlights every control, and explains the operational &ldquo;why&rdquo; behind equipment, contracts, cross-docks, maintenance, and P&amp;L.</p>
+          <ul class="mode-bullets">
+            <li>9 guided hands-on lessons with spotlight highlights</li>
+            <li>Covers Counterbalance vs. Li-Ion movers, 3PL SLA &amp; Service contracts</li>
+            <li>Independent Academy save slot + free practice on graduation</li>
+          </ul>
+          <div class="mode-save-meta" id="tutorial-save-meta"></div>
+          <div class="mode-actions">
+            <button class="btn btn-primary" id="btn-start-tutorial">Start Guided Tutorial</button>
+            <button class="btn btn-secondary hidden" id="btn-resume-tutorial">Resume Tutorial</button>
+          </div>
+        </article>
+
+        <article class="mode-card" id="card-mode-challenge">
+          <div class="mode-card-top">
+            <span class="mode-eyebrow mode-eyebrow-challenge">GAME 2 · RANKED 7-DAY CHALLENGE</span>
+            <span class="mode-status-tag">Competitive Ladder</span>
+          </div>
+          <h2 class="mode-heading">7-Day Executive Profit Challenge</h2>
+          <p class="mode-desc">Start with €50,000 and 7 operating days (Day 1 08:00 to Day 8 08:00). Balance fleet leases, battery charging, and high-tier racks to climb the Executive Ladder Board.</p>
+          <ul class="mode-bullets">
+            <li>Live 7-Day countdown &amp; Next Rival target tracker</li>
+            <li>Performance grades from C up to Executive S+ (€120k+ profit)</li>
+            <li>Independent Challenge save slot with local Executive Ladder Board</li>
+          </ul>
+          <div class="mode-save-meta" id="challenge-save-meta"></div>
+          <div class="mode-actions">
+            <button class="btn btn-primary" id="btn-start-challenge">New 7-Day Challenge</button>
+            <button class="btn btn-secondary hidden" id="btn-resume-challenge">Resume Challenge</button>
+          </div>
+        </article>
+      </div>
+
+      <section class="ladder-section" aria-label="Executive Ladder Board">
+        <div class="ladder-header">
+          <div>
+            <h2 class="section-title">Executive Ladder Board · Top 7-Day Operating Profit</h2>
+            <p class="ladder-sub">Benchmarks across KION European distribution centers. Finish a 7-Day Challenge run to post your rank.</p>
+          </div>
+          <span class="grade-legend">S+ &ge; €120k · S &ge; €75k · A &ge; €45k · B &ge; €20k</span>
+        </div>
+        <div class="ladder-table-wrap" id="start-ladder-body"></div>
+      </section>
+    </div>
+  </section>
+
   <div class="app-shell">
     <header class="topbar">
       <div class="brand-lockup">
         <span class="brand-mark">KION</span>
-        <h1 class="brand-title">INTRALOGISTICS MANAGER</h1>
+        <div class="brand-title">INTRALOGISTICS MANAGER</div>
+        <span class="mode-pill" id="mode-pill">CHALLENGE</span>
       </div>
 
       <div class="telemetry-strip">
@@ -53,23 +126,18 @@
           <button class="speed-btn" id="btn-speed-2" data-speed="2">2x</button>
           <button class="speed-btn" id="btn-speed-4" data-speed="4">4x</button>
         </div>
+        <button class="icon-btn" id="btn-leaderboard">Ladder</button>
         <button class="icon-btn" id="btn-mute">Sound: ON</button>
         <button class="icon-btn" id="btn-fit-view">Fit View</button>
-        <button class="icon-btn danger" id="btn-new-game">New Game</button>
+        <button class="icon-btn danger" id="btn-new-game">Restart</button>
+        <button class="icon-btn" id="btn-menu">Modes</button>
       </div>
     </header>
 
     <main class="workspace">
       <section class="canvas-stage" aria-label="Warehouse Floor">
         <div class="stage-banners" id="stage-banners">
-          <div class="tutorial-card" id="tutorial-card">
-            <div class="tutorial-header">
-              <span class="tutorial-title">Day-1 Quick Start Guide</span>
-              <button class="btn btn-sm" id="btn-dismiss-tutorial">Dismiss</button>
-            </div>
-            <ul class="tutorial-steps" id="tutorial-steps"></ul>
-          </div>
-
+          <div class="challenge-banner" id="challenge-banner" style="display:none"></div>
           <div class="event-banner" id="event-banner" style="display:none"></div>
         </div>
 
@@ -103,19 +171,41 @@
         <nav class="tab-bar" role="tablist">
           <button class="tab-btn active" id="tab-shop" data-tab="shop">KION Shop</button>
           <button class="tab-btn" id="tab-fleet" data-tab="fleet">My Trucks</button>
-          <button class="tab-btn" id="tab-contracts" data-tab="contracts">3PL & Orders</button>
+          <button class="tab-btn" id="tab-contracts" data-tab="contracts">3PL &amp; Orders</button>
           <button class="tab-btn" id="tab-facility" data-tab="facility">Expand</button>
-          <button class="tab-btn" id="tab-tech" data-tab="tech">Tech & P&L</button>
+          <button class="tab-btn" id="tab-tech" data-tab="tech">Tech &amp; P&amp;L</button>
         </nav>
         <div class="drawer-content" id="drawer-content"></div>
       </aside>
     </main>
   </div>
 
+  <div class="tutorial-coach-overlay hidden" id="tutorial-coach-overlay" style="display:none" aria-live="polite">
+    <div class="coach-mask coach-mask-top"></div>
+    <div class="coach-mask coach-mask-bottom"></div>
+    <div class="coach-mask coach-mask-left"></div>
+    <div class="coach-mask coach-mask-right"></div>
+    <div class="coach-spotlight-ring" id="coach-spotlight-ring"></div>
+    <div class="coach-click-badge" id="coach-click-badge">CLICK HERE</div>
+    <div class="coach-card" id="coach-card">
+      <div class="coach-card-top">
+        <span class="coach-step-tag" id="coach-step-tag">STEP 1 / 9</span>
+        <button class="btn btn-sm" id="btn-coach-exit">Exit Tutorial</button>
+      </div>
+      <h3 class="coach-title" id="coach-title">Step Title</h3>
+      <p class="coach-action" id="coach-action"></p>
+      <div class="coach-why-box">
+        <span class="coach-why-label">Why this matters</span>
+        <p class="coach-why-text" id="coach-why"></p>
+      </div>
+      <div class="coach-actions" id="coach-actions"></div>
+    </div>
+  </div>
+
   <div class="modal-backdrop hidden" id="game-modal" role="dialog" aria-modal="true">
-    <div class="modal-card">
+    <div class="modal-card" id="modal-card">
       <h2 class="modal-title" id="modal-title">Milestone</h2>
-      <p class="card-desc" id="modal-body"></p>
+      <div class="card-desc" id="modal-body"></div>
       <div class="card-actions" id="modal-actions"></div>
     </div>
   </div>
@@ -127,6 +217,7 @@
   <script src="js/pathfinding.js"></script>
   <script src="js/simulation.js"></script>
   <script src="js/renderer.js"></script>
+  <script src="js/tutorial.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
 </body>
