@@ -600,6 +600,36 @@
     while (truck.carriedPallets.length > 0) {
       const pallet = truck.carriedPallets.pop();
       pallet.reservedBy = null;
+      if (pallet.spotOrderId) {
+        const freeOutStg = state.stagingOut.find(function (s) {
+          return !s.pallet && !s.reservedBy;
+        });
+        if (freeOutStg) {
+          freeOutStg.pallet = pallet;
+          continue;
+        }
+        const matchIn = state.docksIn.find(function (d) {
+          return d.built && d.trailer && d.trailer.kind === 'SPOT_IN' && d.trailer.spotOrderId === pallet.spotOrderId;
+        });
+        if (matchIn) {
+          matchIn.trailer.pallets.push(pallet);
+          continue;
+        }
+        const matchOut = state.docksOut.find(function (d) {
+          return (
+            d.built &&
+            d.trailer &&
+            d.trailer.kind === 'SPOT_OUT' &&
+            d.trailer.spotOrderId === pallet.spotOrderId &&
+            d.trailer.loadedPallets.length < d.trailer.requestedCount
+          );
+        });
+        if (matchOut) {
+          matchOut.trailer.loadedPallets.push(pallet);
+          completeOutboundTrailerIfFull(state, matchOut);
+          continue;
+        }
+      }
       // Try inbound staging or free rack slot
       const freeStg = state.stagingIn.find(function (s) {
         return !s.pallet && !s.reservedBy;
@@ -795,6 +825,7 @@
     state.totalLedger.capex += cost;
     dock.built = true;
     state.gridVersion += 1;
+    dockQueuedTrailers(state);
     state.uiDirty = true;
     if (KION.Audio) KION.Audio.playBuy();
     pushNotification(state, dock.label + ' opened for trailer arrivals!', 'success');
@@ -826,7 +857,48 @@
     return { ok: true };
   }
 
-  function enqueueOrDockInboundTrailer(state, trailer) {
+  function insertIntoTrailerQueue(queue, trailer, priority) {
+    if (!priority) {
+      queue.push(trailer);
+      return;
+    }
+    // Place urgent Spot Cross-Dock trailers ahead of regular contract trailers,
+    // while keeping earlier Spot trailers in FIFO order.
+    let insertIdx = 0;
+    while (
+      insertIdx < queue.length &&
+      queue[insertIdx] &&
+      (queue[insertIdx].kind === 'SPOT_IN' || queue[insertIdx].kind === 'SPOT_OUT')
+    ) {
+      insertIdx += 1;
+    }
+    queue.splice(insertIdx, 0, trailer);
+  }
+
+  function dockQueuedTrailers(state) {
+    for (let i = 0; i < state.docksIn.length; i++) {
+      const d = state.docksIn[i];
+      if (d.built && !d.trailer && state.trailerQueueIn.length > 0) {
+        const nextTr = state.trailerQueueIn.shift();
+        d.trailer = nextTr;
+        nextTr.dockId = d.id;
+        state.uiDirty = true;
+      }
+    }
+    for (let i = 0; i < state.docksOut.length; i++) {
+      const d = state.docksOut[i];
+      if (d.built && !d.trailer && state.trailerQueueOut.length > 0) {
+        const nextTr = state.trailerQueueOut.shift();
+        d.trailer = nextTr;
+        nextTr.dockId = d.id;
+        state.uiDirty = true;
+      }
+    }
+  }
+
+  function enqueueOrDockInboundTrailer(state, trailer, opts) {
+    const force = Boolean(opts && opts.force);
+    const priority = Boolean(opts && opts.priority);
     const openDock = state.docksIn.find(function (d) {
       return d.built && !d.trailer;
     });
@@ -836,14 +908,16 @@
       addPopup(state, openDock.parkCol + 0.5, openDock.parkRow - 0.6, 'INBOUND ARRIVED', '#3B82F6');
       return true;
     }
-    if (state.trailerQueueIn.length < 4) {
-      state.trailerQueueIn.push(trailer);
+    if (force || state.trailerQueueIn.length < 4) {
+      insertIntoTrailerQueue(state.trailerQueueIn, trailer, priority);
       return true;
     }
     return false;
   }
 
-  function enqueueOrDockOutboundTrailer(state, trailer) {
+  function enqueueOrDockOutboundTrailer(state, trailer, opts) {
+    const force = Boolean(opts && opts.force);
+    const priority = Boolean(opts && opts.priority);
     const openDock = state.docksOut.find(function (d) {
       return d.built && !d.trailer;
     });
@@ -853,8 +927,8 @@
       addPopup(state, openDock.parkCol - 0.5, openDock.parkRow - 0.6, 'OUTBOUND DOCKED', '#10B981');
       return true;
     }
-    if (state.trailerQueueOut.length < 4) {
-      state.trailerQueueOut.push(trailer);
+    if (force || state.trailerQueueOut.length < 4) {
+      insertIntoTrailerQueue(state.trailerQueueOut, trailer, priority);
       return true;
     }
     return false;
@@ -974,6 +1048,13 @@
       return s.id === spotId;
     });
     if (idx === -1) return { ok: false, reason: 'Spot offer expired' };
+
+    const hasOpenIn = state.docksIn.some(function (d) { return d.built && !d.trailer; });
+    const hasOpenOut = state.docksOut.some(function (d) { return d.built && !d.trailer; });
+    if ((!hasOpenIn && state.trailerQueueIn.length >= 6) || (!hasOpenOut && state.trailerQueueOut.length >= 6)) {
+      return { ok: false, reason: 'Dock queues full — clear a trailer before accepting another Cross-Dock' };
+    }
+
     const spot = state.availableSpotOrders[idx];
     state.availableSpotOrders.splice(idx, 1);
 
@@ -1022,8 +1103,9 @@
       penalized: false
     };
 
-    enqueueOrDockInboundTrailer(state, trlIn);
-    enqueueOrDockOutboundTrailer(state, trlOut);
+    // Always dock or priority-queue BOTH halves atomically so a pair can never be split
+    enqueueOrDockInboundTrailer(state, trlIn, { force: true, priority: true });
+    enqueueOrDockOutboundTrailer(state, trlOut, { force: true, priority: true });
 
     if (state.tutorialStep === 1) {
       state.tutorialStep = 2;
@@ -1051,7 +1133,269 @@
       const p = state.stagingOut[i].pallet;
       if (p && p.spotOrderId === spotOrderId) n += 1;
     }
+    for (let i = 0; i < state.stagingIn.length; i++) {
+      const p = state.stagingIn[i].pallet;
+      if (p && p.spotOrderId === spotOrderId) n += 1;
+    }
     return n;
+  }
+
+  function reconcileCrossDocks(state) {
+    if (!state || !Array.isArray(state.docksIn) || !Array.isArray(state.docksOut)) return;
+
+    // 1. Fill any open built docks from waiting queues first
+    dockQueuedTrailers(state);
+
+    // 2. Clean stale truck reservations on docks and staging slots
+    const activeTrucks = Object.create(null);
+    for (let i = 0; i < state.trucks.length; i++) {
+      const trk = state.trucks[i];
+      if (trk.status === 'MOVING' || trk.status === 'WORKING') {
+        activeTrucks[trk.id] = trk;
+      }
+    }
+
+    for (let i = 0; i < state.docksOut.length; i++) {
+      const dock = state.docksOut[i];
+      const tr = dock.trailer;
+      if (!tr || !tr.reservedSlotsBy) continue;
+      const keys = Object.keys(tr.reservedSlotsBy);
+      for (let k = 0; k < keys.length; k++) {
+        const tid = keys[k];
+        const trk = activeTrucks[tid];
+        if (!trk || !trk.task || trk.task.dockOutId !== dock.id) {
+          delete tr.reservedSlotsBy[tid];
+        }
+      }
+    }
+
+    function cleanStagingList(list) {
+      for (let i = 0; i < list.length; i++) {
+        const st = list[i];
+        if (st.reservedBy) {
+          const trk = activeTrucks[st.reservedBy];
+          if (!trk || !trk.task || trk.task.stagingId !== st.id) {
+            st.reservedBy = null;
+          }
+        }
+        if (st.pallet && st.pallet.reservedBy) {
+          const trk = activeTrucks[st.pallet.reservedBy];
+          if (!trk || !trk.task || trk.task.palletId !== st.pallet.id) {
+            st.pallet.reservedBy = null;
+          }
+        }
+      }
+    }
+    cleanStagingList(state.stagingOut);
+    cleanStagingList(state.stagingIn);
+
+    for (let i = 0; i < state.docksIn.length; i++) {
+      const tr = state.docksIn[i].trailer;
+      if (!tr || !Array.isArray(tr.pallets)) continue;
+      for (let p = 0; p < tr.pallets.length; p++) {
+        const plt = tr.pallets[p];
+        if (plt.reservedBy) {
+          const trk = activeTrucks[plt.reservedBy];
+          if (!trk || !trk.task || trk.task.palletId !== plt.id) {
+            plt.reservedBy = null;
+          }
+        }
+      }
+    }
+
+    // 3. Rescue any stray Cross-Dock pallets previously stranded in racks into stagingOut
+    for (let b = 0; b < state.bays.length; b++) {
+      const bay = state.bays[b];
+      if (!bay.type) continue;
+      for (let c = 0; c < bay.cells.length; c++) {
+        const cell = bay.cells[c];
+        for (let s = 0; s < cell.slots.length; s++) {
+          const slot = cell.slots[s];
+          if (slot.pallet && slot.pallet.spotOrderId && !slot.pallet.reservedBy) {
+            const freeOut = state.stagingOut.find(function (st) {
+              return !st.pallet && !st.reservedBy;
+            });
+            if (freeOut) {
+              freeOut.pallet = slot.pallet;
+              slot.pallet = null;
+              state.uiDirty = true;
+            }
+          }
+        }
+      }
+    }
+
+    // 4. Inventory all existing SPOT_OUT trailers and all existing Cross-Dock pallet supply
+    const spotOutById = Object.create(null);
+    for (let i = 0; i < state.docksOut.length; i++) {
+      const tr = state.docksOut[i].trailer;
+      if (tr && tr.kind === 'SPOT_OUT' && tr.spotOrderId) {
+        spotOutById[tr.spotOrderId] = tr;
+      }
+    }
+    for (let i = 0; i < state.trailerQueueOut.length; i++) {
+      const tr = state.trailerQueueOut[i];
+      if (tr && tr.kind === 'SPOT_OUT' && tr.spotOrderId) {
+        spotOutById[tr.spotOrderId] = tr;
+      }
+    }
+
+    const spotSupply = Object.create(null);
+    function addSupply(pallet) {
+      if (!pallet || !pallet.spotOrderId) return;
+      const id = pallet.spotOrderId;
+      if (!spotSupply[id]) {
+        spotSupply[id] = { count: 0, cargoType: pallet.cargoType || 'STANDARD' };
+      }
+      spotSupply[id].count += 1;
+    }
+
+    for (let i = 0; i < state.docksIn.length; i++) {
+      const tr = state.docksIn[i].trailer;
+      if (tr && tr.kind === 'SPOT_IN' && Array.isArray(tr.pallets)) {
+        for (let p = 0; p < tr.pallets.length; p++) addSupply(tr.pallets[p]);
+      }
+    }
+    for (let i = 0; i < state.trailerQueueIn.length; i++) {
+      const tr = state.trailerQueueIn[i];
+      if (tr && tr.kind === 'SPOT_IN' && Array.isArray(tr.pallets)) {
+        for (let p = 0; p < tr.pallets.length; p++) addSupply(tr.pallets[p]);
+      }
+    }
+    for (let i = 0; i < state.stagingOut.length; i++) addSupply(state.stagingOut[i].pallet);
+    for (let i = 0; i < state.stagingIn.length; i++) addSupply(state.stagingIn[i].pallet);
+    for (let i = 0; i < state.trucks.length; i++) {
+      const carried = state.trucks[i].carriedPallets;
+      if (!Array.isArray(carried)) continue;
+      for (let p = 0; p < carried.length; p++) addSupply(carried[p]);
+    }
+    for (let b = 0; b < state.bays.length; b++) {
+      const bay = state.bays[b];
+      if (!bay.type) continue;
+      for (let c = 0; c < bay.cells.length; c++) {
+        const slots = bay.cells[c].slots;
+        for (let s = 0; s < slots.length; s++) addSupply(slots[s].pallet);
+      }
+    }
+
+    // 5. Heal orphaned/impossible docked SPOT_OUT trailers (missing paired SPOT_IN)
+    for (let i = 0; i < state.docksOut.length; i++) {
+      const dock = state.docksOut[i];
+      const tr = dock.trailer;
+      if (!tr || tr.kind !== 'SPOT_OUT') continue;
+      const loaded = tr.loadedPallets.length;
+      const remaining = tr.requestedCount - loaded;
+      const avail = spotSupply[tr.spotOrderId] ? spotSupply[tr.spotOrderId].count : 0;
+
+      if (remaining <= 0) {
+        completeOutboundTrailerIfFull(state, dock);
+      } else if (avail === 0 && loaded === 0) {
+        let refunded = 0;
+        if (tr.penalized && tr.latePenalty > 0) {
+          refunded = tr.latePenalty;
+          state.cash += refunded;
+          state.cumulativeOperatingProfit += refunded;
+          state.dailyLedger.penalties = Math.max(0, state.dailyLedger.penalties - refunded);
+          state.totalLedger.penalties = Math.max(0, state.totalLedger.penalties - refunded);
+        }
+        delete spotOutById[tr.spotOrderId];
+        dock.trailer = null;
+        pushNotification(
+          state,
+          'Cleared stalled Cross-Dock on ' + dock.id + ' (missing inbound pair)' +
+            (refunded > 0 ? ' & refunded €' + refunded.toLocaleString() : '') + '.',
+          'info'
+        );
+        state.uiDirty = true;
+      } else if (avail < remaining) {
+        tr.requestedCount = loaded + avail;
+        if (loaded >= tr.requestedCount) {
+          completeOutboundTrailerIfFull(state, dock);
+        }
+        state.uiDirty = true;
+      }
+    }
+
+    // Clean orphaned queued SPOT_OUT trailers
+    for (let i = state.trailerQueueOut.length - 1; i >= 0; i--) {
+      const tr = state.trailerQueueOut[i];
+      if (!tr || tr.kind !== 'SPOT_OUT') continue;
+      const loaded = tr.loadedPallets.length;
+      const avail = spotSupply[tr.spotOrderId] ? spotSupply[tr.spotOrderId].count : 0;
+      if (avail === 0 && loaded === 0) {
+        delete spotOutById[tr.spotOrderId];
+        state.trailerQueueOut.splice(i, 1);
+        state.uiDirty = true;
+      } else if (loaded + avail < tr.requestedCount) {
+        tr.requestedCount = loaded + avail;
+        state.uiDirty = true;
+      }
+    }
+
+    // 6. Re-dispatch replacement SPOT_OUT for any orphaned Cross-Dock pallets (e.g. stranded in OUT staging)
+    const supplyIds = Object.keys(spotSupply);
+    for (let i = 0; i < supplyIds.length; i++) {
+      const sid = supplyIds[i];
+      if (spotOutById[sid]) continue;
+      const info = spotSupply[sid];
+      if (!info || info.count <= 0) continue;
+      const cargoKey = KION.DATA.CARGO_TYPES[info.cargoType] ? info.cargoType : 'STANDARD';
+      const cargo = KION.DATA.CARGO_TYPES[cargoKey];
+      const payout = Math.round(info.count * cargo.basePayout * 1.25);
+      const bonus = Math.round(payout * 0.35);
+      const recoveredOut = {
+        id: nextId('trlOut'),
+        kind: 'SPOT_OUT',
+        spotOrderId: sid,
+        label: 'Cross-Dock Out',
+        cargoType: cargoKey,
+        requestedCount: info.count,
+        loadedPallets: [],
+        reservedSlotsBy: {},
+        slaTimer: 8.5,
+        maxTimer: 8.5,
+        spotPayout: payout,
+        spotBonus: bonus,
+        latePenalty: Math.round(payout * 0.4),
+        penalized: false
+      };
+      spotOutById[sid] = recoveredOut;
+      enqueueOrDockOutboundTrailer(state, recoveredOut, { force: true, priority: true });
+      pushNotification(
+        state,
+        'Dispatched replacement Cross-Dock Out trailer for ' + info.count + '× ' + cargo.shortName + ' staged pallets.',
+        'success'
+      );
+      state.uiDirty = true;
+    }
+
+    // 7. Prioritize queued paired SPOT trailers whose counterpart is already docked/staged
+    for (let i = 0; i < state.docksOut.length; i++) {
+      const trOut = state.docksOut[i].trailer;
+      if (!trOut || trOut.kind !== 'SPOT_OUT') continue;
+      const qIdx = state.trailerQueueIn.findIndex(function (t) {
+        return t && t.kind === 'SPOT_IN' && t.spotOrderId === trOut.spotOrderId;
+      });
+      if (qIdx > 0) {
+        const pairIn = state.trailerQueueIn.splice(qIdx, 1)[0];
+        state.trailerQueueIn.unshift(pairIn);
+      }
+    }
+    for (let i = 0; i < state.trailerQueueOut.length; i++) {
+      const trOut = state.trailerQueueOut[i];
+      if (!trOut || trOut.kind !== 'SPOT_OUT') continue;
+      const hasStagedOrDockedIn =
+        countOutboundStagingForSpot(state, trOut.spotOrderId) > 0 ||
+        state.docksIn.some(function (d) {
+          return d.built && d.trailer && d.trailer.kind === 'SPOT_IN' && d.trailer.spotOrderId === trOut.spotOrderId;
+        });
+      if (hasStagedOrDockedIn && i > 0) {
+        state.trailerQueueOut.splice(i, 1);
+        state.trailerQueueOut.unshift(trOut);
+      }
+    }
+
+    dockQueuedTrailers(state);
   }
 
   function reconcileChargers(state) {
@@ -1273,8 +1617,9 @@
     const role = truck.role || 'AUTO';
     const techBonus = hasTech(state, 'still-nexxt-fleet') ? 1.15 : 1.0;
 
-    // 2. CROSS_DOCK from Outbound Staging -> Outbound Dock (when Outbound Dock just opened!)
+    // 2. CROSS_DOCK from Staging -> Outbound Dock (checks stagingOut and any rescued Cross-Dock pallets in stagingIn)
     if (role === 'AUTO' || role === 'INBOUND' || role === 'OUTBOUND') {
+      const stagingPools = [state.stagingOut, state.stagingIn];
       for (let d = 0; d < state.docksOut.length; d++) {
         const dockOut = state.docksOut[d];
         if (!dockOut.built || !dockOut.trailer || dockOut.trailer.kind !== 'SPOT_OUT') continue;
@@ -1282,19 +1627,22 @@
         const needed = trOut.requestedCount - getReservedCountOnOutboundTrailer(trOut);
         if (needed <= 0) continue;
 
-        for (let s = 0; s < state.stagingOut.length; s++) {
-          const st = state.stagingOut[s];
-          const p = st.pallet;
-          if (!p || p.reservedBy || p.spotOrderId !== trOut.spotOrderId) continue;
-          if (truck.maxLoad < p.weight) continue;
-          const dist = Math.abs(st.x + 0.5 - truck.x) + Math.abs(st.y + 0.5 - truck.y);
-          candidates.push({
-            score: (145 - trOut.slaTimer * 4 - dist * 1.4) * techBonus,
-            kind: 'STAGE_TO_OUTBOUND',
-            stagingSlot: st,
-            pallet: p,
-            dockOut: dockOut
-          });
+        for (let poolIdx = 0; poolIdx < stagingPools.length; poolIdx++) {
+          const pool = stagingPools[poolIdx];
+          for (let s = 0; s < pool.length; s++) {
+            const st = pool[s];
+            const p = st.pallet;
+            if (!p || p.reservedBy || p.spotOrderId !== trOut.spotOrderId) continue;
+            if (truck.maxLoad < p.weight) continue;
+            const dist = Math.abs(st.x + 0.5 - truck.x) + Math.abs(st.y + 0.5 - truck.y);
+            candidates.push({
+              score: (145 - trOut.slaTimer * 4 - dist * 1.4) * techBonus,
+              kind: 'STAGE_TO_OUTBOUND',
+              stagingSlot: st,
+              pallet: p,
+              dockOut: dockOut
+            });
+          }
         }
       }
     }
@@ -1370,7 +1718,7 @@
             for (let s = 0; s < cell.slots.length; s++) {
               const slot = cell.slots[s];
               const p = slot.pallet;
-              if (!p || p.reservedBy) continue;
+              if (!p || p.reservedBy || p.spotOrderId) continue;
               if (p.cargoType !== trOut.cargoType) continue;
               if (truck.maxLoad < p.weight) continue;
               if (!canTruckAccessRackSlot(truck, bay.type, slot.level)) continue;
@@ -1409,7 +1757,7 @@
       for (let s = 0; s < state.stagingIn.length; s++) {
         const st = state.stagingIn[s];
         const pallet = st.pallet;
-        if (!pallet || pallet.reservedBy) continue;
+        if (!pallet || pallet.reservedBy || pallet.spotOrderId) continue;
         const dest = findFreeRackSlotForTruckAndPallet(state, truck, pallet);
         if (!dest) continue;
         const dist = Math.abs(st.x + 0.5 - truck.x) + Math.abs(st.y + 0.5 - truck.y);
@@ -2027,10 +2375,21 @@
             completeInboundTrailerIfEmpty(state, dockIn);
           }
         }
-        if (!pallet || !dockOut) {
+        if (
+          !pallet ||
+          !dockOut ||
+          !dockOut.trailer ||
+          dockOut.trailer.kind !== 'SPOT_OUT' ||
+          dockOut.trailer.spotOrderId !== pallet.spotOrderId
+        ) {
+          if (pallet) {
+            truck.carriedPallets.push(pallet);
+            rescueCarriedPallets(state, truck);
+          }
           releaseSlotReservationsForTruck(state, truck.id);
           truck.task = null;
           truck.status = 'IDLE';
+          truck.statusLabel = 'Ready';
           return;
         }
         truck.carriedPallets.push(pallet);
@@ -2053,7 +2412,13 @@
       if (t.phase === 'DO_DROPOFF') {
         const dockOut = state.docksOut.find(function (d) { return d.id === t.dockOutId; });
         const pallet = truck.carriedPallets.pop();
-        if (dockOut && dockOut.trailer && pallet) {
+        if (
+          dockOut &&
+          dockOut.trailer &&
+          dockOut.trailer.kind === 'SPOT_OUT' &&
+          pallet &&
+          dockOut.trailer.spotOrderId === pallet.spotOrderId
+        ) {
           pallet.reservedBy = null;
           if (dockOut.trailer.reservedSlotsBy && dockOut.trailer.reservedSlotsBy[truck.id]) {
             dockOut.trailer.reservedSlotsBy[truck.id] = Math.max(0, dockOut.trailer.reservedSlotsBy[truck.id] - 1);
@@ -2062,6 +2427,10 @@
           truck.palletsDelivered += 1;
           state.palletsMoved += 1;
           completeOutboundTrailerIfFull(state, dockOut);
+        } else if (pallet) {
+          truck.carriedPallets.push(pallet);
+          rescueCarriedPallets(state, truck);
+          releaseSlotReservationsForTruck(state, truck.id);
         }
         if (KION.Audio) KION.Audio.playPalletDrop();
         truck.task = null;
@@ -2086,6 +2455,7 @@
           releaseSlotReservationsForTruck(state, truck.id);
           truck.task = null;
           truck.status = 'IDLE';
+          truck.statusLabel = 'Ready';
           return;
         }
         truck.carriedPallets.push(pallet);
@@ -2108,12 +2478,17 @@
       if (t.phase === 'DO_DROPOFF') {
         const stg = state.stagingOut.find(function (s) { return s.id === t.stagingId; });
         const pallet = truck.carriedPallets.pop();
-        if (stg && pallet) {
+        if (stg && !stg.pallet && pallet) {
           pallet.reservedBy = null;
           stg.reservedBy = null;
           stg.pallet = pallet;
           truck.palletsDelivered += 1;
           state.palletsMoved += 1;
+        } else if (pallet) {
+          if (stg && stg.reservedBy === truck.id) stg.reservedBy = null;
+          truck.carriedPallets.push(pallet);
+          rescueCarriedPallets(state, truck);
+          releaseSlotReservationsForTruck(state, truck.id);
         }
         if (KION.Audio) KION.Audio.playPalletDrop();
         truck.task = null;
@@ -2125,17 +2500,35 @@
 
     if (t.type === 'STAGE_TO_OUTBOUND') {
       if (t.phase === 'DO_PICKUP') {
-        const stg = state.stagingOut.find(function (s) { return s.id === t.stagingId; });
+        const stg =
+          state.stagingOut.find(function (s) { return s.id === t.stagingId; }) ||
+          state.stagingIn.find(function (s) { return s.id === t.stagingId; });
         const dockOut = state.docksOut.find(function (d) { return d.id === t.dockOutId; });
         let pallet = null;
         if (stg && stg.pallet) {
           pallet = stg.pallet;
           stg.pallet = null;
         }
-        if (!pallet || !dockOut || !dockOut.trailer) {
+        if (
+          !pallet ||
+          !dockOut ||
+          !dockOut.trailer ||
+          dockOut.trailer.kind !== 'SPOT_OUT' ||
+          dockOut.trailer.spotOrderId !== pallet.spotOrderId
+        ) {
+          if (pallet) {
+            pallet.reservedBy = null;
+            if (stg && !stg.pallet) {
+              stg.pallet = pallet;
+            } else {
+              truck.carriedPallets.push(pallet);
+              rescueCarriedPallets(state, truck);
+            }
+          }
           releaseSlotReservationsForTruck(state, truck.id);
           truck.task = null;
           truck.status = 'IDLE';
+          truck.statusLabel = 'Ready';
           return;
         }
         truck.carriedPallets.push(pallet);
@@ -2158,7 +2551,13 @@
       if (t.phase === 'DO_DROPOFF') {
         const dockOut = state.docksOut.find(function (d) { return d.id === t.dockOutId; });
         const pallet = truck.carriedPallets.pop();
-        if (dockOut && dockOut.trailer && pallet) {
+        if (
+          dockOut &&
+          dockOut.trailer &&
+          dockOut.trailer.kind === 'SPOT_OUT' &&
+          pallet &&
+          dockOut.trailer.spotOrderId === pallet.spotOrderId
+        ) {
           pallet.reservedBy = null;
           if (dockOut.trailer.reservedSlotsBy && dockOut.trailer.reservedSlotsBy[truck.id]) {
             dockOut.trailer.reservedSlotsBy[truck.id] = Math.max(0, dockOut.trailer.reservedSlotsBy[truck.id] - 1);
@@ -2167,6 +2566,10 @@
           truck.palletsDelivered += 1;
           state.palletsMoved += 1;
           completeOutboundTrailerIfFull(state, dockOut);
+        } else if (pallet) {
+          truck.carriedPallets.push(pallet);
+          rescueCarriedPallets(state, truck);
+          releaseSlotReservationsForTruck(state, truck.id);
         }
         if (KION.Audio) KION.Audio.playPalletDrop();
         truck.task = null;
@@ -2744,8 +3147,9 @@
       state.uiDirty = true;
     }
 
-    // Reconcile charger reservations and step trucks
+    // Reconcile charger & cross-dock reservations and step trucks
     reconcileChargers(state);
+    reconcileCrossDocks(state);
     for (let i = 0; i < state.trucks.length; i++) {
       updateTruck(state, state.trucks[i], simSec);
     }
@@ -2992,6 +3396,7 @@
       parsed.gridVersion = (parsed.gridVersion || 1) + 1;
       parsed.grid = KION.Pathfinding.createGrid(parsed);
       reconcileChargers(parsed);
+      reconcileCrossDocks(parsed);
       parsed.uiDirty = true;
       return parsed;
     } catch (_) {
