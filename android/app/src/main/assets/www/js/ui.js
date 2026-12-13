@@ -17,10 +17,23 @@
     return 'Day ' + day + ' · ' + hh + ':' + mm;
   }
 
+  const TAB_CONTEXT_LABELS = {
+    shop: 'KION Shop',
+    fleet: 'My Trucks',
+    contracts: '3PL & Orders',
+    facility: 'Expand',
+    tech: 'Tech & P&L'
+  };
+
   function createUI(getState, resetGameFn, fitViewFn, zoomFn) {
     let activeTab = 'shop';
     let brandFilter = 'ALL';
     let toastTimer = null;
+    let layoutMode = 'split';
+    let layoutFitRaf = null;
+    let utilityMenuOpen = false;
+    let mobileLegendOpen = false;
+    let lastInspectorKey = '';
 
     const els = {
       cash: document.getElementById('hud-cash'),
@@ -32,6 +45,13 @@
       fleet: document.getElementById('hud-fleet'),
       clock: document.getElementById('hud-clock'),
       muteBtn: document.getElementById('btn-mute'),
+      topbarMenuBtn: document.getElementById('btn-topbar-menu'),
+      topbarUtilityPopover: document.getElementById('topbar-utility-popover'),
+      workspace: document.getElementById('workspace') || document.querySelector('.workspace'),
+      expandMapBtn: document.getElementById('btn-expand-map'),
+      legendWrap: document.getElementById('legend-wrap'),
+      legendToggleBtn: document.getElementById('btn-legend-toggle'),
+      drawerSheetContext: document.getElementById('drawer-sheet-context'),
       drawerBody: document.getElementById('drawer-content'),
       tutorialCard: document.getElementById('tutorial-card'),
       tutorialSteps: document.getElementById('tutorial-steps'),
@@ -54,20 +74,183 @@
       }, 2600);
     }
 
+    function syncTabControls(tab) {
+      document.querySelectorAll('.tab-btn').forEach(function (btn) {
+        const isActive = btn.getAttribute('data-tab') === tab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      if (els.drawerSheetContext) {
+        els.drawerSheetContext.textContent = TAB_CONTEXT_LABELS[tab] || tab;
+      }
+    }
+
     function setTab(tab) {
       activeTab = tab;
-      document.querySelectorAll('.tab-btn').forEach(function (btn) {
-        btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
-      });
+      syncTabControls(tab);
       renderDrawer();
+    }
+
+    function isUtilityMenuOpen() {
+      return utilityMenuOpen;
+    }
+
+    function closeUtilityMenu() {
+      utilityMenuOpen = false;
+      if (els.topbarUtilityPopover) {
+        els.topbarUtilityPopover.classList.remove('open');
+      }
+      if (els.topbarMenuBtn) {
+        els.topbarMenuBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    function openUtilityMenu() {
+      if (mobileLegendOpen) closeMobileLegend();
+      utilityMenuOpen = true;
+      if (els.topbarUtilityPopover) {
+        els.topbarUtilityPopover.classList.add('open');
+      }
+      if (els.topbarMenuBtn) {
+        els.topbarMenuBtn.setAttribute('aria-expanded', 'true');
+      }
+    }
+
+    function toggleUtilityMenu() {
+      if (utilityMenuOpen) closeUtilityMenu();
+      else openUtilityMenu();
+    }
+
+    function isMobileLegendOpen() {
+      return mobileLegendOpen;
+    }
+
+    function closeMobileLegend() {
+      mobileLegendOpen = false;
+      if (els.legendWrap) {
+        els.legendWrap.classList.remove('open');
+      }
+      if (els.legendToggleBtn) {
+        els.legendToggleBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    function toggleMobileLegend() {
+      if (mobileLegendOpen) {
+        closeMobileLegend();
+      } else {
+        if (utilityMenuOpen) closeUtilityMenu();
+        mobileLegendOpen = true;
+        if (els.legendWrap) {
+          els.legendWrap.classList.add('open');
+        }
+        if (els.legendToggleBtn) {
+          els.legendToggleBtn.setAttribute('aria-expanded', 'true');
+        }
+      }
+    }
+
+    function getLayoutMode() {
+      return layoutMode;
+    }
+
+    function setLayoutMode(mode) {
+      const next = mode === 'map' || mode === 'drawer' ? mode : 'split';
+      const ws = els.workspace || document.getElementById('workspace') || document.querySelector('.workspace');
+      const hadExpectedClass = ws ? ws.classList.contains('mode-' + next) : true;
+      const changed = next !== layoutMode || !hadExpectedClass;
+
+      layoutMode = next;
+      if (ws) {
+        ws.classList.remove('mode-split', 'mode-map', 'mode-drawer', 'map-expanded');
+        ws.classList.add('mode-' + next);
+      }
+
+      document.querySelectorAll('.view-switch-btn').forEach(function (btn) {
+        const isActive = btn.getAttribute('data-layout') === next;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+
+      if (els.expandMapBtn) {
+        const isMap = next === 'map';
+        els.expandMapBtn.textContent = isMap ? 'Show Panel' : 'Expand Map';
+        els.expandMapBtn.setAttribute('aria-pressed', isMap ? 'true' : 'false');
+      }
+
+      if (changed) {
+        window.dispatchEvent(new Event('resize'));
+        if (next !== 'drawer') {
+          if (layoutFitRaf) cancelAnimationFrame(layoutFitRaf);
+          layoutFitRaf = requestAnimationFrame(function () {
+            layoutFitRaf = null;
+            window.dispatchEvent(new Event('resize'));
+            if (fitViewFn) fitViewFn();
+          });
+        }
+      }
+    }
+
+    function resetMobileUI() {
+      closeUtilityMenu();
+      closeMobileLegend();
+      lastInspectorKey = '';
+      setLayoutMode('split');
     }
 
     // Bind static controls once
     document.querySelectorAll('.tab-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         if (KION.Audio) KION.Audio.unlock();
-        setTab(btn.getAttribute('data-tab'));
+        const nextTab = btn.getAttribute('data-tab');
+        if (layoutMode === 'map') {
+          setLayoutMode('split');
+        }
+        setTab(nextTab);
       });
+    });
+
+    document.querySelectorAll('.view-switch-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (KION.Audio) KION.Audio.unlock();
+        const targetLayout = btn.getAttribute('data-layout');
+        if (targetLayout) setLayoutMode(targetLayout);
+      });
+    });
+
+    if (els.topbarMenuBtn) {
+      els.topbarMenuBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (KION.Audio) KION.Audio.unlock();
+        toggleUtilityMenu();
+      });
+    }
+
+    if (els.legendToggleBtn) {
+      els.legendToggleBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleMobileLegend();
+      });
+    }
+
+    document.addEventListener('click', function (e) {
+      if (utilityMenuOpen && els.topbarUtilityPopover && els.topbarMenuBtn) {
+        if (!els.topbarUtilityPopover.contains(e.target) && !els.topbarMenuBtn.contains(e.target)) {
+          closeUtilityMenu();
+        }
+      }
+      if (mobileLegendOpen && els.legendWrap) {
+        if (!els.legendWrap.contains(e.target)) {
+          closeMobileLegend();
+        }
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (utilityMenuOpen) closeUtilityMenu();
+        if (mobileLegendOpen) closeMobileLegend();
+      }
     });
 
     document.querySelectorAll('.speed-btn').forEach(function (btn) {
@@ -84,7 +267,10 @@
       els.muteBtn.addEventListener('click', function () {
         if (KION.Audio) {
           const muted = KION.Audio.toggleMute();
-          els.muteBtn.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
+          const label = muted ? 'Sound: OFF' : 'Sound: ON';
+          els.muteBtn.textContent = label;
+          const startMute = document.getElementById('btn-start-mute');
+          if (startMute) startMute.textContent = label;
         }
       });
       if (KION.Audio) {
@@ -95,6 +281,7 @@
     const fitBtn = document.getElementById('btn-fit-view');
     if (fitBtn) {
       fitBtn.addEventListener('click', function () {
+        closeUtilityMenu();
         if (fitViewFn) fitViewFn();
       });
     }
@@ -113,23 +300,16 @@
       });
     }
 
-    const expandMapBtn = document.getElementById('btn-expand-map');
-    if (expandMapBtn) {
-      expandMapBtn.addEventListener('click', function () {
-        const ws = document.querySelector('.workspace');
-        if (!ws) return;
-        const expanded = ws.classList.toggle('map-expanded');
-        expandMapBtn.textContent = expanded ? 'Split View' : 'Expand Map';
-        window.dispatchEvent(new Event('resize'));
-        if (fitViewFn) {
-          setTimeout(fitViewFn, 40);
-        }
+    if (els.expandMapBtn) {
+      els.expandMapBtn.addEventListener('click', function () {
+        setLayoutMode(layoutMode === 'map' ? 'split' : 'map');
       });
     }
 
     const newGameBtn = document.getElementById('btn-new-game');
     if (newGameBtn) {
       newGameBtn.addEventListener('click', function () {
+        closeUtilityMenu();
         if (resetGameFn) resetGameFn();
       });
     }
@@ -247,7 +427,7 @@
           '<p class="card-desc">' + m.summary + '</p>';
 
         const actions = document.createElement('div');
-        actions.className = 'card-actions';
+        actions.className = 'card-actions card-actions-shop';
 
         if (locked) {
           const lockLabel = document.createElement('span');
@@ -358,7 +538,7 @@
           '</div>';
 
         const actions = document.createElement('div');
-        actions.className = 'card-actions';
+        actions.className = 'card-actions card-actions-fleet';
 
         const roleSelect = document.createElement('select');
         roleSelect.className = 'role-select';
@@ -628,7 +808,7 @@
           '</div>';
 
         const act = document.createElement('div');
-        act.className = 'card-actions';
+        act.className = 'card-actions card-actions-racks';
 
         ['WIDE', 'HIGHBAY', 'VNA'].forEach(function (typeKey) {
           const spec = KION.DATA.RACK_TYPES[typeKey];
@@ -737,7 +917,7 @@
             '</div>' +
           '</div>';
         const act = document.createElement('div');
-        act.className = 'card-actions';
+        act.className = 'card-actions card-actions-racks';
 
         ['LEAD', 'LIION'].forEach(function (key) {
           const spec = KION.DATA.CHARGER_TYPES[key];
@@ -977,12 +1157,12 @@
       let html =
         '<table class="ladder-table">' +
           '<thead><tr>' +
-            '<th>Rank</th>' +
-            '<th>Manager</th>' +
-            '<th>Hub Summary</th>' +
-            '<th class="num">Orders</th>' +
-            '<th class="num">Grade</th>' +
-            '<th class="num">7-Day Profit</th>' +
+            '<th class="col-rank">Rank</th>' +
+            '<th class="col-manager">Manager</th>' +
+            '<th class="col-hub">Hub Summary</th>' +
+            '<th class="col-orders num">Orders</th>' +
+            '<th class="col-grade num">Grade</th>' +
+            '<th class="col-profit num">7-Day Profit</th>' +
           '</tr></thead><tbody>';
 
       rows.forEach(function (r, idx) {
@@ -991,14 +1171,20 @@
         const gradeKey = String(r.grade || 'C').toLowerCase().replace('+', 'p');
         const isCurrentRun = highlightLatestPlayerId && r.id === highlightLatestPlayerId;
         const isPlayer = Boolean(r.isPlayer || isCurrentRun);
+        const facilityText = r.facility || '';
+        const ordersNum = r.orders || 0;
+        const subText = (facilityText ? facilityText + ' · ' : '') + ordersNum + ' ord';
         html +=
           '<tr class="' + (isPlayer ? 'ladder-row-player' : '') + '">' +
-            '<td><span class="rank-badge' + rankClass + '">#' + rank + '</span></td>' +
-            '<td>' + r.name + (isCurrentRun ? '<span class="player-tag">THIS RUN</span>' : isPlayer ? '<span class="player-tag">YOU</span>' : '') + '</td>' +
-            '<td>' + (r.facility || '') + '</td>' +
-            '<td class="num">' + (r.orders || 0) + '</td>' +
-            '<td class="num"><span class="grade-badge grade-' + gradeKey + '">' + (r.grade || 'C') + '</span></td>' +
-            '<td class="num">' + fmtEuro(r.profit || 0) + '</td>' +
+            '<td class="col-rank"><span class="rank-badge' + rankClass + '">#' + rank + '</span></td>' +
+            '<td class="col-manager">' +
+              '<div class="ladder-manager-name">' + r.name + (isCurrentRun ? '<span class="player-tag">THIS RUN</span>' : isPlayer ? '<span class="player-tag">YOU</span>' : '') + '</div>' +
+              '<div class="ladder-hub-sub">' + subText + '</div>' +
+            '</td>' +
+            '<td class="col-hub">' + facilityText + '</td>' +
+            '<td class="col-orders num">' + ordersNum + '</td>' +
+            '<td class="col-grade num"><span class="grade-badge grade-' + gradeKey + '">' + (r.grade || 'C') + '</span></td>' +
+            '<td class="col-profit num">' + fmtEuro(r.profit || 0) + '</td>' +
           '</tr>';
       });
       html += '</tbody></table>';
@@ -1120,6 +1306,7 @@
     const lbBtn = document.getElementById('btn-leaderboard');
     if (lbBtn) {
       lbBtn.addEventListener('click', function () {
+        closeUtilityMenu();
         openLadderModal(false);
       });
     }
@@ -1174,7 +1361,7 @@
 
           chBanner.innerHTML =
             '<div class="challenge-banner-top">' +
-              '<strong>7-Day Executive Challenge</strong>' +
+              '<strong class="challenge-banner-title">7-Day Executive Challenge</strong>' +
               '<div class="challenge-stat-group">' +
                 '<span>' + timeText + '</span>' +
                 '<span>7-Day Profit: <strong>' + fmtEuro(curProfit) + '</strong></span>' +
@@ -1213,34 +1400,96 @@
         }
       }
 
-      // Canvas Selection Inspector Pill
+      // Canvas Selection Inspector Pill (in-place updates prevent dropped taps on 250ms ticks)
       if (els.inspectorPill) {
-        if (state.selectedTruckId) {
-          const trk = state.trucks.find(function (t) { return t.id === state.selectedTruckId; });
-          if (trk) {
-            els.inspectorPill.style.display = 'flex';
-            els.inspectorPill.innerHTML =
-              '<strong>' + trk.name + '</strong>' +
-              '<span>' + trk.statusLabel + '</span>' +
-              '<span>Batt ' + Math.round(trk.battery) + '%</span>' +
-              '<span>Moved ' + trk.palletsDelivered + ' plt</span>';
-            return;
-          }
-        }
-        if (state.selectedSlot) {
+        const selectedTruck = state.selectedTruckId
+          ? state.trucks.find(function (t) { return t.id === state.selectedTruckId; })
+          : null;
+
+        if (selectedTruck) {
+          const key = 'TRUCK:' + selectedTruck.id;
           els.inspectorPill.style.display = 'flex';
-          els.inspectorPill.innerHTML =
-            '<strong>Selected: ' + state.selectedSlot.id + '</strong>' +
-            '<button class="btn btn-sm btn-primary" id="btn-inspect-open">Configure in Expand Tab</button>';
-          const openBtn = document.getElementById('btn-inspect-open');
-          if (openBtn) {
-            openBtn.addEventListener('click', function () {
-              setTab('facility');
-            });
+          if (lastInspectorKey !== key) {
+            lastInspectorKey = key;
+            els.inspectorPill.innerHTML =
+              '<div class="inspector-info">' +
+                '<strong>' + selectedTruck.name + '</strong>' +
+                '<span data-insp-status>' + selectedTruck.statusLabel + '</span>' +
+                '<span data-insp-batt>Batt ' + Math.round(selectedTruck.battery) + '%</span>' +
+                '<span data-insp-plt>Moved ' + selectedTruck.palletsDelivered + ' plt</span>' +
+              '</div>' +
+              '<div class="inspector-actions">' +
+                '<button class="btn btn-sm btn-primary" id="btn-inspect-fleet" type="button">Open Fleet</button>' +
+                '<button class="inspector-close-btn" id="btn-inspector-close" type="button" aria-label="Dismiss selection">&times;</button>' +
+              '</div>';
+
+            const fleetBtn = document.getElementById('btn-inspect-fleet');
+            if (fleetBtn) {
+              fleetBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (layoutMode === 'map') setLayoutMode('split');
+                setTab('fleet');
+                const card = els.drawerBody && els.drawerBody.querySelector('[data-truck-card="' + selectedTruck.id + '"]');
+                if (card && typeof card.scrollIntoView === 'function') {
+                  card.scrollIntoView({ block: 'nearest' });
+                }
+              });
+            }
+            const closeBtn = document.getElementById('btn-inspector-close');
+            if (closeBtn) {
+              closeBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const st = getState();
+                st.selectedTruckId = null;
+                st.selectedSlot = null;
+                updateOverlays();
+              });
+            }
+          } else {
+            const stEl = els.inspectorPill.querySelector('[data-insp-status]');
+            if (stEl) stEl.textContent = selectedTruck.statusLabel;
+            const battEl = els.inspectorPill.querySelector('[data-insp-batt]');
+            if (battEl) battEl.textContent = 'Batt ' + Math.round(selectedTruck.battery) + '%';
+            const pltEl = els.inspectorPill.querySelector('[data-insp-plt]');
+            if (pltEl) pltEl.textContent = 'Moved ' + selectedTruck.palletsDelivered + ' plt';
           }
-          return;
+        } else if (state.selectedSlot) {
+          const key = 'SLOT:' + state.selectedSlot.id;
+          els.inspectorPill.style.display = 'flex';
+          if (lastInspectorKey !== key) {
+            lastInspectorKey = key;
+            els.inspectorPill.innerHTML =
+              '<div class="inspector-info">' +
+                '<strong>Selected: ' + state.selectedSlot.id + '</strong>' +
+              '</div>' +
+              '<div class="inspector-actions">' +
+                '<button class="btn btn-sm btn-primary" id="btn-inspect-open" type="button">Open Expand</button>' +
+                '<button class="inspector-close-btn" id="btn-inspector-close" type="button" aria-label="Dismiss selection">&times;</button>' +
+              '</div>';
+
+            const openBtn = document.getElementById('btn-inspect-open');
+            if (openBtn) {
+              openBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (layoutMode === 'map') setLayoutMode('split');
+                setTab('facility');
+              });
+            }
+            const closeBtn = document.getElementById('btn-inspector-close');
+            if (closeBtn) {
+              closeBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const st = getState();
+                st.selectedTruckId = null;
+                st.selectedSlot = null;
+                updateOverlays();
+              });
+            }
+          }
+        } else {
+          lastInspectorKey = '';
+          els.inspectorPill.style.display = 'none';
         }
-        els.inspectorPill.style.display = 'none';
       }
 
       // Bankruptcy / Challenge Finish / Tier 5 Modals
@@ -1313,6 +1562,16 @@
       tickUI: tickUI,
       setTab: setTab,
       getActiveTab: function () { return activeTab; },
+      setLayoutMode: setLayoutMode,
+      getLayoutMode: getLayoutMode,
+      isUtilityMenuOpen: isUtilityMenuOpen,
+      openUtilityMenu: openUtilityMenu,
+      closeUtilityMenu: closeUtilityMenu,
+      toggleUtilityMenu: toggleUtilityMenu,
+      isMobileLegendOpen: isMobileLegendOpen,
+      closeMobileLegend: closeMobileLegend,
+      toggleMobileLegend: toggleMobileLegend,
+      resetMobileUI: resetMobileUI,
       showToast: showToast,
       buildLeaderboardTableHTML: buildLeaderboardTableHTML,
       openLadderModal: openLadderModal,
@@ -1321,15 +1580,11 @@
       onCanvasSelect: function (sel) {
         if (sel && sel.kind === 'TRUCK') {
           activeTab = 'fleet';
-          document.querySelectorAll('.tab-btn').forEach(function (btn) {
-            btn.classList.toggle('active', btn.getAttribute('data-tab') === 'fleet');
-          });
+          syncTabControls('fleet');
           renderDrawer();
         } else if (sel && (sel.kind === 'BAY' || sel.kind === 'CHARGER' || sel.kind === 'DOCK_IN' || sel.kind === 'DOCK_OUT')) {
           activeTab = 'facility';
-          document.querySelectorAll('.tab-btn').forEach(function (btn) {
-            btn.classList.toggle('active', btn.getAttribute('data-tab') === 'facility');
-          });
+          syncTabControls('facility');
           renderDrawer();
         }
         updateOverlays();

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme.V31" parent="AppTheme.V30">
+        <item name="android:windowSplashScreenBackground">#0C1015</item>
+    </style>
+
+    <style name="AppTheme" parent="AppTheme.V31" />
+</resources>

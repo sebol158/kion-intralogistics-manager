@@ -26,10 +26,12 @@ const jsCombined = jsOrder
   .map((f) => `/* === ${f} === */\n` + fs.readFileSync(path.join(root, f), 'utf8'))
   .join('\n\n');
 
-let bundled = html.replace(
-  '<link rel="stylesheet" href="css/styles.css" />',
-  `<style>\n${css}\n  </style>`
-);
+let bundled = html
+  .replace(/^\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\r?\n/gm, '')
+  .replace(
+    '<link rel="stylesheet" href="css/styles.css" />',
+    `<style>\n${css}\n  </style>`
+  );
 
 const scriptBlockRegex = /<script src="js\/data\.js"><\/script>[\s\S]*?<script src="js\/main\.js"><\/script>/;
 if (!scriptBlockRegex.test(bundled)) {

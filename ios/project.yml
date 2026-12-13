@@ -1,0 +1,70 @@
+name: KIONWarehouse
+options:
+  bundleIdPrefix: com.kion.intralogistics
+  deploymentTarget:
+    iOS: "15.0"
+    macOS: "13.0"
+  xcodeVersion: "15.0"
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "2"
+    SWIFT_VERSION: "5.9"
+    PRODUCT_NAME: "KION Warehouse"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
+targets:
+  KIONWarehouse-iOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: KIONWarehouse
+        excludes:
+          - www
+          - www/**
+          - Info-iOS.plist
+          - Info-macOS.plist
+          - KIONWarehouse-macOS.entitlements
+      - path: KIONWarehouse/www
+        type: folder
+        buildPhase: resources
+    info:
+      path: KIONWarehouse/Info-iOS.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kion.intralogistics.manager
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        CODE_SIGN_STYLE: Automatic
+    scheme:
+      testTargets: []
+
+  KIONWarehouse-macOS:
+    type: application
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - path: KIONWarehouse
+        excludes:
+          - www
+          - www/**
+          - Info-iOS.plist
+          - Info-macOS.plist
+          - KIONWarehouse-macOS.entitlements
+      - path: KIONWarehouse/www
+        type: folder
+        buildPhase: resources
+    info:
+      path: KIONWarehouse/Info-macOS.plist
+    entitlements:
+      path: KIONWarehouse/KIONWarehouse-macOS.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kion.intralogistics.manager.macos
+        COMBINE_HIDPI_IMAGES: YES
+        CODE_SIGN_STYLE: Automatic
+    scheme:
+      testTargets: []

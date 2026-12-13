@@ -15,6 +15,8 @@
     muted = false;
   }
 
+  let iosBufferUnlocked = false;
+
   function ensureContext() {
     if (muted) return null;
     if (!ctx) {
@@ -24,6 +26,16 @@
     }
     if (ctx.state === 'suspended') {
       ctx.resume().catch(function () {});
+    }
+    if (!iosBufferUnlocked && ctx) {
+      try {
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        iosBufferUnlocked = true;
+      } catch (_) {}
     }
     return ctx;
   }
@@ -55,6 +67,10 @@
   function haptic(kind) {
     if (muted) return;
     try {
+      if (window.AppleHost && typeof window.AppleHost.haptic === 'function') {
+        window.AppleHost.haptic(kind || 'light');
+        return;
+      }
       if (window.AndroidHost && typeof window.AndroidHost.haptic === 'function') {
         window.AndroidHost.haptic(kind || 'light');
         return;

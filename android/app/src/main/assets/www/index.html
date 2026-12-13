@@ -5,8 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0c1015" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="KION Manager" />
+  <meta name="format-detection" content="telephone=no" />
   <title>KION Intralogistics Tycoon — Warehouse Logistics Manager</title>
   <meta name="description" content="Manage a KION warehouse, buy or lease Baoli, STILL, Linde, and Dematic iGo forklifts, expand modular racks, and maximize 3PL logistics profit." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png" />
+  <link rel="apple-touch-icon" sizes="167x167" href="icons/apple-touch-icon-167.png" />
+  <link rel="apple-touch-icon" sizes="152x152" href="icons/apple-touch-icon-152.png" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -69,6 +78,13 @@
         </article>
       </div>
 
+      <div class="apple-install-banner hidden" id="apple-install-banner" role="region" aria-label="Install on iPhone or iPad">
+        <div class="apple-install-text">
+          <strong>Install on iPhone / iPad:</strong> Tap Safari&rsquo;s <strong>Share</strong> icon, then <strong>Add to Home Screen</strong> for full-screen offline play.
+        </div>
+        <button class="btn btn-sm" id="btn-dismiss-apple-install" type="button" aria-label="Dismiss install tip">&times;</button>
+      </div>
+
       <section class="ladder-section" aria-label="Executive Ladder Board">
         <div class="ladder-header">
           <div>
@@ -116,25 +132,31 @@
         </div>
       </div>
 
+      <span class="clock-box topbar-clock" id="hud-clock">Day 1 · 08:00</span>
+
       <div class="controls-strip">
-        <span class="clock-box" id="hud-clock">Day 1 · 08:00</span>
         <div class="speed-group" role="group" aria-label="Simulation speed">
-          <button class="speed-btn" id="btn-speed-0" data-speed="0" title="Pause" aria-label="Pause simulation">
+          <button class="speed-btn" id="btn-speed-0" data-speed="0" type="button" title="Pause" aria-label="Pause simulation">
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1" width="2.5" height="8" rx="0.5"/><rect x="6" y="1" width="2.5" height="8" rx="0.5"/></svg>
           </button>
-          <button class="speed-btn active" id="btn-speed-1" data-speed="1">1x</button>
-          <button class="speed-btn" id="btn-speed-2" data-speed="2">2x</button>
-          <button class="speed-btn" id="btn-speed-4" data-speed="4">4x</button>
+          <button class="speed-btn active" id="btn-speed-1" data-speed="1" type="button">1x</button>
+          <button class="speed-btn" id="btn-speed-2" data-speed="2" type="button">2x</button>
+          <button class="speed-btn" id="btn-speed-4" data-speed="4" type="button">4x</button>
         </div>
-        <button class="icon-btn" id="btn-leaderboard">Ladder</button>
-        <button class="icon-btn" id="btn-mute">Sound: ON</button>
-        <button class="icon-btn" id="btn-fit-view">Fit View</button>
-        <button class="icon-btn danger" id="btn-new-game">Restart</button>
-        <button class="icon-btn" id="btn-menu">Modes</button>
+        <button class="icon-btn topbar-menu-btn" id="btn-topbar-menu" type="button" aria-label="More controls" aria-haspopup="true" aria-expanded="false" aria-controls="topbar-utility-popover">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="2.5" y1="4" x2="13.5" y2="4"/><line x1="2.5" y1="8" x2="13.5" y2="8"/><line x1="2.5" y1="12" x2="13.5" y2="12"/></svg>
+        </button>
+        <div class="topbar-utility-popover" id="topbar-utility-popover" role="menu">
+          <button class="icon-btn" id="btn-leaderboard" type="button" role="menuitem">Ladder</button>
+          <button class="icon-btn" id="btn-mute" type="button" role="menuitem">Sound: ON</button>
+          <button class="icon-btn" id="btn-fit-view" type="button" role="menuitem">Fit View</button>
+          <button class="icon-btn danger" id="btn-new-game" type="button" role="menuitem">Restart</button>
+          <button class="icon-btn" id="btn-menu" type="button" role="menuitem">Modes</button>
+        </div>
       </div>
     </header>
 
-    <main class="workspace">
+    <main class="workspace mode-split" id="workspace">
       <section class="canvas-stage" aria-label="Warehouse Floor">
         <div class="stage-banners" id="stage-banners">
           <div class="challenge-banner" id="challenge-banner" style="display:none"></div>
@@ -145,21 +167,24 @@
           <canvas id="warehouse-canvas"></canvas>
 
           <div class="map-fab-group" id="map-fab-group">
-            <button class="map-fab" id="btn-zoom-in" title="Zoom In" aria-label="Zoom In">+</button>
-            <button class="map-fab" id="btn-zoom-out" title="Zoom Out" aria-label="Zoom Out">−</button>
-            <button class="map-fab map-expand-btn" id="btn-expand-map" title="Toggle Map Size">Expand Map</button>
+            <button class="map-fab" id="btn-zoom-in" type="button" title="Zoom In" aria-label="Zoom In">+</button>
+            <button class="map-fab" id="btn-zoom-out" type="button" title="Zoom Out" aria-label="Zoom Out">−</button>
+            <button class="map-fab map-expand-btn" id="btn-expand-map" type="button" title="Toggle Map Size" aria-pressed="false">Expand Map</button>
           </div>
 
           <div class="canvas-footer-bar">
-            <div class="legend-bar">
-              <span class="legend-item"><span class="swatch" style="background:#0097A7"></span>Baoli</span>
-              <span class="legend-item"><span class="swatch" style="background:#F36F21"></span>STILL</span>
-              <span class="legend-item"><span class="swatch" style="background:#E1251B"></span>Linde MH</span>
-              <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>iGo AGV</span>
-              <span class="legend-item"><span class="swatch" style="background:#3B82F6"></span>Std 1.2t</span>
-              <span class="legend-item"><span class="swatch" style="background:#10B981"></span>Retail 1.5t</span>
-              <span class="legend-item"><span class="swatch" style="background:#E11D48"></span>E-Com 0.8t</span>
-              <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>Heavy 3.5t</span>
+            <div class="legend-wrap" id="legend-wrap">
+              <button class="legend-toggle-btn" id="btn-legend-toggle" type="button" aria-expanded="false" aria-controls="canvas-legend">Legend</button>
+              <div class="legend-bar" id="canvas-legend">
+                <span class="legend-item"><span class="swatch" style="background:#0097A7"></span>Baoli</span>
+                <span class="legend-item"><span class="swatch" style="background:#F36F21"></span>STILL</span>
+                <span class="legend-item"><span class="swatch" style="background:#E1251B"></span>Linde MH</span>
+                <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>iGo AGV</span>
+                <span class="legend-item"><span class="swatch" style="background:#3B82F6"></span>Std 1.2t</span>
+                <span class="legend-item"><span class="swatch" style="background:#10B981"></span>Retail 1.5t</span>
+                <span class="legend-item"><span class="swatch" style="background:#E11D48"></span>E-Com 0.8t</span>
+                <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>Heavy 3.5t</span>
+              </div>
             </div>
 
             <div class="inspector-pill" id="inspector-pill" style="display:none"></div>
@@ -168,12 +193,40 @@
       </section>
 
       <aside class="drawer" aria-label="Logistics Control Drawer">
+        <div class="drawer-sheet-bar" id="drawer-sheet-bar">
+          <span class="sheet-context" id="drawer-sheet-context">KION Shop</span>
+          <div class="view-switcher" id="view-switcher" role="group" aria-label="Workspace layout">
+            <button class="view-switch-btn" id="btn-view-map" type="button" data-layout="map" aria-pressed="false">Map</button>
+            <button class="view-switch-btn active" id="btn-view-split" type="button" data-layout="split" aria-pressed="true">Split</button>
+            <button class="view-switch-btn" id="btn-view-drawer" type="button" data-layout="drawer" aria-pressed="false">Panel</button>
+          </div>
+        </div>
         <nav class="tab-bar" role="tablist">
-          <button class="tab-btn active" id="tab-shop" data-tab="shop">KION Shop</button>
-          <button class="tab-btn" id="tab-fleet" data-tab="fleet">My Trucks</button>
-          <button class="tab-btn" id="tab-contracts" data-tab="contracts">3PL &amp; Orders</button>
-          <button class="tab-btn" id="tab-facility" data-tab="facility">Expand</button>
-          <button class="tab-btn" id="tab-tech" data-tab="tech">Tech &amp; P&amp;L</button>
+          <button class="tab-btn active" id="tab-shop" data-tab="shop" type="button" role="tab" aria-selected="true">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h11l-.8 8H3.3l-.8-8z"/><path d="M5.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5"/></svg></span>
+            <span class="tab-label-full">KION Shop</span>
+            <span class="tab-label-short">Shop</span>
+          </button>
+          <button class="tab-btn" id="tab-fleet" data-tab="fleet" type="button" role="tab" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11V6.5h4.5l1.5 2h2V11H2z"/><path d="M11 3v8h3"/><circle cx="4.5" cy="12" r="1.4"/><circle cx="8.8" cy="12" r="1.4"/></svg></span>
+            <span class="tab-label-full">My Trucks</span>
+            <span class="tab-label-short">Fleet</span>
+          </button>
+          <button class="tab-btn" id="tab-contracts" data-tab="contracts" type="button" role="tab" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11.5" rx="1.5"/><path d="M6 2.5v1.5h4V2.5"/><path d="M5.5 7.5h5M5.5 10.5h3.5"/></svg></span>
+            <span class="tab-label-full">3PL &amp; Orders</span>
+            <span class="tab-label-short">Orders</span>
+          </button>
+          <button class="tab-btn" id="tab-facility" data-tab="facility" type="button" role="tab" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.5" width="4.8" height="4.8" rx="0.8"/><rect x="9" y="2.5" width="4.8" height="4.8" rx="0.8"/><rect x="2.2" y="9" width="4.8" height="4.8" rx="0.8"/><path d="M11.4 9.2v4.4M9.2 11.4h4.4"/></svg></span>
+            <span class="tab-label-full">Expand</span>
+            <span class="tab-label-short">Expand</span>
+          </button>
+          <button class="tab-btn" id="tab-tech" data-tab="tech" type="button" role="tab" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13h11"/><path d="M3.5 10l3-3.2 2.5 2 3.5-4.3"/><path d="M10.5 4.5h2v2"/></svg></span>
+            <span class="tab-label-full">Tech &amp; P&amp;L</span>
+            <span class="tab-label-short">Tech</span>
+          </button>
         </nav>
         <div class="drawer-content" id="drawer-content"></div>
       </aside>

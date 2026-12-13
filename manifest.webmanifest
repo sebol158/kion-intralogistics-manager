@@ -1,0 +1,32 @@
+{
+  "name": "KION Intralogistics Manager",
+  "short_name": "KION Manager",
+  "description": "Equip multi-brand KION forklifts (Baoli, STILL, Linde MH, Dematic iGo AGVs), dispatch 3PL freight, and scale an automated distribution hub.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c1015",
+  "theme_color": "#0c1015",
+  "orientation": "any",
+  "categories": ["games", "simulation", "strategy"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

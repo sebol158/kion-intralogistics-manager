@@ -5,10 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0c1015" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="KION Manager" />
+  <meta name="format-detection" content="telephone=no" />
   <title>KION Intralogistics Tycoon — Warehouse Logistics Manager</title>
   <meta name="description" content="Manage a KION warehouse, buy or lease Baoli, STILL, Linde, and Dematic iGo forklifts, expand modular racks, and maximize 3PL logistics profit." />
   <style>
 :root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+
   --bg-app: #0c1015;
   --bg-panel: #141a22;
   --bg-elevated: #1c2430;
@@ -41,6 +50,7 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background-color: var(--bg-app);
   color: var(--text-primary);
@@ -51,12 +61,30 @@ body {
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 button,
-select {
+select,
+input,
+textarea {
   font-family: inherit;
   font-size: inherit;
+}
+
+button,
+select,
+input,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 .app-shell {
@@ -64,18 +92,21 @@ select {
   flex-direction: column;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   min-height: 700px;
   overflow: hidden;
 }
 
 /* Top Telemetry Header */
 .topbar {
+  position: relative;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-height: 50px;
-  padding: 6px 12px;
+  padding: calc(6px + var(--sat)) calc(12px + var(--sar)) 6px calc(12px + var(--sal));
   background-color: var(--bg-panel);
   border-bottom: 1px solid var(--border-steel);
   flex-shrink: 0;
@@ -86,6 +117,7 @@ select {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .brand-mark {
@@ -99,6 +131,7 @@ select {
   font-weight: 800;
   font-size: 11px;
   letter-spacing: 0.08em;
+  flex-shrink: 0;
 }
 
 .brand-title {
@@ -115,6 +148,7 @@ select {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  margin: 0 auto;
 }
 
 .metric {
@@ -199,6 +233,11 @@ select {
   color: var(--text-secondary);
 }
 
+.topbar-clock {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .speed-group {
   display: inline-flex;
   border-radius: 5px;
@@ -255,6 +294,37 @@ select {
 .icon-btn.danger:hover {
   border-color: var(--danger-red);
   color: var(--danger-red);
+}
+
+.topbar-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  flex-shrink: 0;
+}
+
+.topbar-menu-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.topbar-menu-btn[aria-expanded="true"] {
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.topbar-utility-popover {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  position: static;
+  background: transparent;
+  border: none;
+  padding: 0;
+  box-shadow: none;
 }
 
 /* Main Split Workspace */
@@ -355,14 +425,51 @@ select {
 
 .canvas-footer-bar {
   position: absolute;
-  left: 12px;
+  left: calc(12px + var(--sal));
   right: 12px;
-  bottom: 12px;
+  bottom: calc(12px + var(--sab));
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 10px;
   pointer-events: none;
+  z-index: 10;
+}
+
+.legend-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+  min-width: 0;
+}
+
+.legend-toggle-btn {
+  display: none;
+  pointer-events: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background-color: rgba(20, 26, 34, 0.92);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.legend-toggle-btn:hover {
+  background-color: var(--bg-hover);
+}
+
+.legend-wrap.open .legend-toggle-btn {
+  background-color: var(--bg-hover);
+  border-color: var(--kion-crimson);
+  color: #ffffff;
 }
 
 .legend-bar,
@@ -378,6 +485,61 @@ select {
   border: 1px solid var(--border-steel);
   font-size: 11px;
   color: var(--text-secondary);
+}
+
+.legend-bar {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.inspector-pill {
+  justify-content: space-between;
+  background-color: rgba(20, 26, 34, 0.95);
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  max-width: 100%;
+}
+
+.inspector-info {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.inspector-info strong {
+  color: var(--text-primary);
+}
+
+.inspector-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.inspector-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--border-steel);
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.inspector-close-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .legend-item {
@@ -404,11 +566,75 @@ select {
   overflow: hidden;
 }
 
+.drawer-sheet-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px calc(10px + var(--sar)) 5px calc(10px + var(--sal));
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border-steel);
+  flex-shrink: 0;
+}
+
+.sheet-context {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.view-switcher {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-steel);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.view-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  min-height: 36px;
+  min-width: 52px;
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.view-switch-btn:hover {
+  color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.view-switch-btn.active {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
 .tab-bar {
   display: flex;
   background-color: var(--bg-app);
   border-bottom: 1px solid var(--border-steel);
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   flex-shrink: 0;
 }
 
@@ -426,6 +652,21 @@ select {
   white-space: nowrap;
 }
 
+.tab-icon,
+.tab-label-short {
+  display: none;
+}
+
+.tab-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.tab-label-full {
+  display: inline;
+}
+
 .tab-btn:hover {
   color: var(--text-primary);
   background-color: rgba(255, 255, 255, 0.03);
@@ -440,7 +681,9 @@ select {
 .drawer-content {
   flex: 1;
   overflow-y: auto;
-  padding: 12px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 12px calc(12px + var(--sar)) calc(12px + var(--sab)) 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -500,6 +743,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .item-card.locked {
@@ -511,12 +755,14 @@ select {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 
 .card-title-group {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .card-title {
@@ -540,6 +786,7 @@ select {
   text-transform: uppercase;
   color: #ffffff;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .specs-grid {
@@ -550,11 +797,13 @@ select {
   background-color: var(--bg-panel);
   border-radius: 4px;
   border: 1px solid var(--border-steel);
+  min-width: 0;
 }
 
 .spec-cell {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .spec-k {
@@ -567,6 +816,8 @@ select {
   font-size: 11px;
   font-weight: 600;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .card-desc {
@@ -749,7 +1000,7 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal));
   z-index: 50;
 }
 
@@ -760,6 +1011,10 @@ select {
 .modal-card {
   max-width: 460px;
   width: 100%;
+  max-height: calc(100dvh - 32px - var(--sat) - var(--sab));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background-color: var(--bg-panel);
   border: 1px solid var(--border-strong);
   border-radius: 8px;
@@ -778,9 +1033,11 @@ select {
 
 .toast-msg {
   position: fixed;
-  bottom: 16px;
+  bottom: calc(16px + var(--sab));
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 24px - var(--sal) - var(--sar));
+  text-align: center;
   padding: 8px 14px;
   border-radius: 6px;
   background-color: #1f2937;
@@ -831,131 +1088,6 @@ select {
   font-size: 11.5px;
 }
 
-@media (max-width: 960px), (max-height: 680px) {
-  .app-shell {
-    min-height: 0;
-  }
-}
-
-@media (max-width: 960px) {
-  .workspace {
-    grid-template-columns: 1fr;
-    grid-template-rows: 46vh 1fr;
-  }
-
-  .workspace.map-expanded {
-    grid-template-rows: 68vh 1fr;
-  }
-
-  .map-expand-btn {
-    display: inline-flex;
-  }
-
-  .drawer {
-    border-left: none;
-    border-top: 1px solid var(--border-steel);
-  }
-
-  .topbar {
-    gap: 8px;
-    padding: 6px 10px;
-  }
-
-  .telemetry-strip {
-    gap: 10px;
-  }
-}
-
-@media (max-width: 640px) {
-  .canvas-footer-bar {
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    gap: 6px;
-  }
-
-  .legend-bar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    max-width: calc(100vw - 16px);
-    padding: 5px 8px;
-    gap: 8px;
-    white-space: nowrap;
-    font-size: 10.5px;
-  }
-
-  .legend-item {
-    flex-shrink: 0;
-  }
-}
-
-@media (max-width: 520px) {
-  .tab-btn {
-    flex: 1 1 0;
-    padding: 9px 4px;
-    font-size: 11px;
-    text-align: center;
-  }
-
-  .tutorial-card,
-  .event-banner {
-    margin: 6px 8px 0;
-    padding: 6px 9px;
-  }
-}
-
-@media (max-width: 960px) and (orientation: landscape) and (max-height: 540px) {
-  .workspace {
-    grid-template-columns: 1fr 330px;
-    grid-template-rows: 1fr;
-  }
-
-  .workspace.map-expanded {
-    grid-template-columns: 1fr 330px;
-    grid-template-rows: 1fr;
-  }
-
-  .drawer {
-    border-top: none;
-    border-left: 1px solid var(--border-steel);
-  }
-
-  .map-expand-btn {
-    display: none;
-  }
-
-  .topbar {
-    min-height: 42px;
-    padding: 3px 10px;
-    gap: 6px;
-  }
-
-  .tutorial-card,
-  .event-banner {
-    margin: 4px 8px 0;
-    padding: 4px 10px;
-  }
-
-  .canvas-footer-bar {
-    left: 8px;
-    right: 8px;
-    bottom: 6px;
-    flex-direction: row;
-    align-items: flex-end;
-  }
-
-  .legend-bar {
-    max-width: calc(100% - 16px);
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    white-space: nowrap;
-    padding: 4px 8px;
-    font-size: 10.5px;
-  }
-}
-
 /* Starting Page / Dual-Mode Launch Hub */
 .start-screen {
   position: fixed;
@@ -964,7 +1096,9 @@ select {
   background-color: var(--bg-app);
   background-image: radial-gradient(circle at 18% 8%, rgba(217, 30, 73, 0.12), transparent 45%), radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.08), transparent 42%);
   overflow-y: auto;
-  padding: 24px 20px 32px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: calc(24px + var(--sat)) calc(20px + var(--sar)) calc(32px + var(--sab)) calc(20px + var(--sal));
 }
 
 .start-screen.hidden {
@@ -1185,6 +1319,8 @@ select {
 .ladder-table-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .ladder-table {
@@ -1215,6 +1351,17 @@ select {
   padding: 8px 10px;
   border-bottom: 1px solid var(--border-steel);
   color: var(--text-secondary);
+}
+
+.ladder-manager-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ladder-hub-sub {
+  display: none;
 }
 
 .ladder-table tr.ladder-row-player td {
@@ -1286,6 +1433,10 @@ select {
   font-weight: 700;
   background-color: #0d6e52;
   color: #ecfdf5;
+}
+
+.ladder-manager-name .player-tag {
+  margin-left: 0;
 }
 
 /* Mode Pill & Challenge HUD Banner */
@@ -1365,7 +1516,7 @@ select {
 
 .modal-card.wide {
   max-width: 720px;
-  max-height: 88vh;
+  max-height: calc(100dvh - 32px - var(--sat) - var(--sab));
   overflow-y: auto;
 }
 
@@ -1435,6 +1586,10 @@ select {
   position: fixed;
   z-index: 48;
   pointer-events: auto;
+  max-height: calc(100dvh - 16px - var(--sat) - var(--sab));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background-color: var(--bg-panel);
   border: 1px solid var(--border-strong);
   border-radius: 8px;
@@ -1508,6 +1663,366 @@ select {
   display: none;
 }
 
+/* ============================================================
+   Responsive Breakpoints (strict cascade: mid-desktop -> 960 -> 820 -> 640 -> Compact Landscape)
+   ============================================================ */
+
+/* Mid-Width Desktop (961px–1460px): keep all 4 topbar groups on one ~50px row at 1280x720 */
+@media (min-width: 961px) and (max-width: 1460px) {
+  .topbar {
+    gap: 6px;
+    padding: calc(5px + var(--sat)) calc(10px + var(--sar)) 5px calc(10px + var(--sal));
+  }
+
+  .brand-lockup {
+    gap: 6px;
+  }
+
+  .brand-mark {
+    padding: 2px 6px;
+    font-size: 10.5px;
+  }
+
+  .brand-title {
+    font-size: 11.5px;
+    letter-spacing: 0.01em;
+  }
+
+  .mode-pill {
+    padding: 2px 5px;
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+
+  .telemetry-strip {
+    gap: 7px;
+    flex-wrap: nowrap;
+  }
+
+  .metric {
+    min-width: 48px;
+  }
+
+  .metric-label {
+    font-size: 8.5px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .metric-value {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .tier-pill {
+    min-width: 112px;
+    max-width: 132px;
+    padding: 3px 6px;
+    gap: 2px;
+  }
+
+  .tier-row {
+    font-size: 10px;
+    gap: 4px;
+  }
+
+  .tier-row span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .tier-row span:last-child {
+    flex-shrink: 0;
+  }
+
+  .topbar-clock {
+    padding: 3px 6px;
+    font-size: 10.5px;
+  }
+
+  .controls-strip {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-utility-popover {
+    gap: 4px;
+  }
+
+  .speed-btn {
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
+  .icon-btn {
+    padding: 4px 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 960px), (max-height: 680px) {
+  .app-shell {
+    min-height: 0;
+  }
+}
+
+/* Tablet & Mobile Portrait Base (<=960px) */
+@media (max-width: 960px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      "brand controls"
+      "clock controls"
+      "telemetry telemetry";
+    align-items: center;
+    row-gap: 2px;
+    column-gap: 6px;
+    min-height: 0;
+    padding: calc(4px + var(--sat)) calc(8px + var(--sar)) 4px calc(8px + var(--sal));
+  }
+
+  .brand-lockup {
+    grid-area: brand;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .brand-mark {
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+
+  .topbar-clock {
+    grid-area: clock;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--text-muted);
+  }
+
+  .controls-strip {
+    grid-area: controls;
+    justify-self: end;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  .speed-btn {
+    min-width: 35px;
+    height: 36px;
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+
+  .topbar-menu-btn {
+    display: inline-flex;
+    min-width: 38px;
+    height: 36px;
+    padding: 0 9px;
+  }
+
+  .topbar-utility-popover {
+    display: none;
+  }
+
+  .topbar-utility-popover.open {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: calc(8px + var(--sar));
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 196px;
+    max-width: calc(100vw - 16px - var(--sal) - var(--sar));
+    max-height: calc(100dvh - 96px - var(--sat) - var(--sab));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 6px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+  }
+
+  .topbar-utility-popover .icon-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 13px;
+    border-radius: 6px;
+  }
+
+  .telemetry-strip {
+    grid-area: telemetry;
+    width: 100%;
+    margin: 2px 0 0;
+    padding-top: 4px;
+    border-top: 1px solid rgba(42, 53, 67, 0.7);
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .metric {
+    min-width: 0;
+  }
+
+  .tier-pill {
+    min-width: 118px;
+    padding: 3px 6px;
+    gap: 2px;
+  }
+
+  .tier-row span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .tier-row span:last-child {
+    flex-shrink: 0;
+  }
+
+  /* Mobile Portrait Workspace Modes */
+  .drawer {
+    border-left: none;
+    border-top: 1px solid var(--border-steel);
+  }
+
+  .workspace,
+  .workspace.mode-split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 44%) minmax(0, 56%);
+  }
+
+  .workspace.mode-map {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .workspace.mode-map .drawer {
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .workspace.mode-map .drawer-content {
+    display: none;
+  }
+
+  .workspace.mode-map .tab-bar {
+    padding-bottom: var(--sab);
+  }
+
+  .workspace.mode-drawer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 0px minmax(0, 1fr);
+  }
+
+  .workspace.mode-drawer .canvas-stage {
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .workspace.mode-drawer .drawer {
+    border-top: none;
+  }
+
+  .drawer-sheet-bar {
+    display: flex;
+  }
+
+  .tab-bar {
+    padding-left: var(--sal);
+    padding-right: var(--sar);
+  }
+
+  .drawer-content {
+    padding: 10px calc(10px + var(--sar)) calc(14px + var(--sab)) calc(10px + var(--sal));
+  }
+
+  /* Canvas Overlays on Mobile */
+  .map-fab-group {
+    top: 8px;
+    right: calc(8px + var(--sar));
+    gap: 6px;
+  }
+
+  .map-fab {
+    min-width: 40px;
+    height: 40px;
+    padding: 0 11px;
+    font-size: 15px;
+  }
+
+  .map-expand-btn {
+    display: none;
+    font-size: 12px;
+    padding: 0 12px;
+  }
+
+  .canvas-footer-bar {
+    left: calc(8px + var(--sal));
+    right: calc(8px + var(--sar));
+    bottom: 8px;
+  }
+
+  .legend-wrap {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .legend-toggle-btn {
+    display: inline-flex;
+  }
+
+  .legend-bar {
+    display: none;
+  }
+
+  .legend-wrap.open .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    max-width: min(320px, calc(100vw - 16px - var(--sal) - var(--sar)));
+    padding: 8px 10px;
+    background-color: rgba(20, 26, 34, 0.96);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    font-size: 11px;
+  }
+
+  .inspector-close-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+
+  .inspector-pill .btn {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
+}
+
+/* Medium-Small Launch Hub & Modal Summary (<=820px) */
 @media (max-width: 820px) {
   .mode-grid {
     grid-template-columns: 1fr;
@@ -1518,7 +2033,7 @@ select {
   }
 
   .start-screen {
-    padding: 14px 12px 24px;
+    padding: calc(14px + var(--sat)) calc(12px + var(--sar)) calc(24px + var(--sab)) calc(12px + var(--sal));
   }
 
   .start-title {
@@ -1526,9 +2041,868 @@ select {
   }
 }
 
-@media (max-width: 960px) and (orientation: landscape) and (max-height: 540px) {
+/* Phone Portrait (<=640px: 360x740, 390x844, etc.) */
+@media (max-width: 640px) {
+  .brand-title {
+    display: none;
+  }
+
+  .brand-lockup .mode-pill {
+    font-size: 9px;
+    padding: 2px 5px;
+    letter-spacing: 0.04em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .telemetry-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.05fr) minmax(0, 1.35fr) minmax(0, 0.9fr) auto;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .telemetry-strip > .metric:last-child {
+    min-width: 28px;
+    text-align: right;
+  }
+
+  .metric-label {
+    font-size: 8px;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .metric-value {
+    font-size: 11px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .tier-pill {
+    min-width: 0;
+    padding: 2px 5px;
+    gap: 2px;
+  }
+
+  .tier-row {
+    font-size: 9px;
+    gap: 3px;
+  }
+
+  .canvas-footer-bar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .inspector-pill {
+    width: 100%;
+    padding: 6px 9px;
+    gap: 8px;
+  }
+
+  .challenge-banner,
+  .tutorial-card,
+  .event-banner {
+    margin: 6px calc(8px + var(--sar)) 0 calc(8px + var(--sal));
+    padding: 5px 8px;
+  }
+
+  .challenge-banner {
+    gap: 3px;
+  }
+
+  .challenge-banner-title {
+    display: none;
+  }
+
+  .challenge-banner-top {
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .challenge-stat-group {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px 8px;
+    font-size: 10.5px;
+  }
+
+  .challenge-progress-row {
+    font-size: 10px;
+    gap: 6px;
+  }
+
+  /* 5-Column Icon + Short-Label Tab Bar */
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow-x: hidden;
+  }
+
+  .tab-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 46px;
+    min-width: 0;
+    padding: 5px 2px;
+    font-size: 10.5px;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .tab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  .tab-label-full {
+    display: none;
+  }
+
+  .tab-label-short {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Comfortable >=40px Drawer Controls & Card Action Layouts */
+  .drawer .btn,
+  .drawer .btn-sm {
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .drawer .chip-btn {
+    min-height: 40px;
+    padding: 7px 11px;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .drawer .role-select {
+    min-height: 40px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .card-actions-shop {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .card-actions-shop .readiness-badge {
+    grid-column: 1 / -1;
+  }
+
+  .card-actions-shop .btn {
+    width: 100%;
+  }
+
+  .card-actions-fleet {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .card-actions-fleet .role-select,
+  .card-actions-fleet .btn {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .card-actions-racks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .card-actions-racks .btn {
+    flex: 1 1 calc(50% - 3px);
+    min-width: 116px;
+  }
+
+  /* Compact Start Screen (Both Primary CTAs Above the Fold on 360x740 & 390x844) */
   .start-screen {
-    padding: 10px 14px 18px;
+    padding: calc(10px + var(--sat)) calc(10px + var(--sar)) calc(20px + var(--sab)) calc(10px + var(--sal));
+  }
+
+  .start-container {
+    gap: 10px;
+  }
+
+  .start-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .start-brand {
+    gap: 10px;
+  }
+
+  .brand-mark-lg {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+
+  .start-title {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+
+  .start-subtitle {
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  .start-profile {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .callsign-label {
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+    font-size: 9.5px;
+  }
+
+  .callsign-input {
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 13.5px;
+  }
+
+  #btn-start-mute {
+    min-height: 40px;
+    padding: 6px 10px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .mode-grid {
+    gap: 10px;
+  }
+
+  .mode-card {
+    padding: 12px;
+    gap: 7px;
+  }
+
+  .mode-eyebrow {
+    font-size: 9.5px;
+    padding: 2px 6px;
+  }
+
+  .mode-status-tag {
+    font-size: 10.5px;
+  }
+
+  .mode-heading {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+
+  .mode-desc {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  .mode-bullets {
+    display: none;
+  }
+
+  .mode-save-meta {
+    font-size: 10.5px;
+    padding: 4px 8px;
+  }
+
+  .mode-actions {
+    gap: 6px;
+  }
+
+  .mode-actions .btn {
+    min-height: 44px;
+    flex: 1 1 0;
+    padding: 10px 10px;
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Responsive 4-Column Executive Ladder (0px horizontal overflow at 360px) */
+  .ladder-section {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .ladder-header {
+    gap: 6px;
+  }
+
+  .ladder-sub {
+    font-size: 11px;
+  }
+
+  .grade-legend {
+    font-size: 10px;
+  }
+
+  .ladder-table {
+    font-size: 11.5px;
+    table-layout: auto;
+  }
+
+  .ladder-table .col-hub,
+  .ladder-table .col-orders {
+    display: none;
+  }
+
+  .ladder-table th {
+    padding: 6px 5px;
+    font-size: 9.5px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .ladder-table td {
+    padding: 7px 5px;
+    vertical-align: middle;
+  }
+
+  .ladder-table .col-rank {
+    width: 38px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .ladder-table .col-grade {
+    width: 44px;
+    padding-left: 4px;
+    padding-right: 4px;
+    white-space: nowrap;
+  }
+
+  .ladder-table .col-profit {
+    width: 78px;
+    padding-left: 4px;
+    padding-right: 4px;
+    white-space: nowrap;
+  }
+
+  .ladder-manager-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.25;
+  }
+
+  .ladder-hub-sub {
+    display: block;
+    font-size: 10px;
+    font-weight: 400;
+    color: var(--text-muted);
+    margin-top: 2px;
+    line-height: 1.25;
+  }
+
+  .rank-badge {
+    min-width: 24px;
+    padding: 2px 4px;
+    font-size: 10.5px;
+  }
+
+  .grade-badge {
+    min-width: 26px;
+    padding: 2px 5px;
+    font-size: 10.5px;
+  }
+
+  /* Mobile-Safe Modal & Tutorial Coach Card */
+  .modal-backdrop {
+    padding: calc(10px + var(--sat)) calc(10px + var(--sar)) calc(10px + var(--sab)) calc(10px + var(--sal));
+  }
+
+  .modal-card,
+  .modal-card.wide {
+    padding: 14px 12px;
+    gap: 10px;
+    max-height: calc(100dvh - 20px - var(--sat) - var(--sab));
+  }
+
+  .modal-title {
+    font-size: 16px;
+  }
+
+  .modal-card .btn {
+    min-height: 42px;
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-rename-row .callsign-input {
+    flex: 1 1 140px;
+    min-height: 40px;
+  }
+
+  .modal-rename-row .btn {
+    min-height: 40px;
+  }
+
+  .coach-card {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .coach-title {
+    font-size: 13.5px;
+  }
+
+  .coach-action {
+    font-size: 12px;
+  }
+
+  .coach-why-box {
+    padding: 6px 8px;
+  }
+
+  .coach-why-text {
+    font-size: 11px;
+  }
+
+  .coach-card .btn {
+    min-height: 38px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  #btn-coach-exit {
+    min-height: 34px;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+}
+
+/* Compact Mobile Landscape (<=960px & landscape & max-height: 540px: 844x390, 740x360) */
+@media (max-width: 960px) and (orientation: landscape) and (max-height: 540px) {
+  .topbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 42px;
+    padding: calc(3px + var(--sat)) calc(10px + var(--sar)) 3px calc(10px + var(--sal));
+    gap: 6px;
+  }
+
+  .brand-lockup {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    display: none;
+  }
+
+  .brand-lockup .mode-pill {
+    max-width: 86px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 9px;
+    padding: 2px 5px;
+    letter-spacing: 0.04em;
+  }
+
+  .telemetry-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    width: auto;
+    margin: 0 auto;
+    padding-top: 0;
+    border-top: none;
+    gap: 7px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .telemetry-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .telemetry-strip > .metric:last-child {
+    text-align: left;
+  }
+
+  .metric {
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .metric-label {
+    font-size: 8px;
+    line-height: 1.1;
+  }
+
+  .metric-value {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .tier-pill {
+    min-width: 86px;
+    max-width: 116px;
+    padding: 2px 6px;
+    gap: 2px;
+    flex-shrink: 1;
+  }
+
+  .tier-row {
+    font-size: 9.5px;
+    gap: 3px;
+  }
+
+  .topbar-clock {
+    padding: 3px 6px;
+    border: 1px solid var(--border-steel);
+    background-color: var(--bg-elevated);
+    font-size: 10.5px;
+    line-height: 1.2;
+    color: var(--text-secondary);
+  }
+
+  .controls-strip {
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .speed-btn {
+    min-width: 31px;
+    height: 34px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+
+  .topbar-menu-btn {
+    display: inline-flex;
+    min-width: 36px;
+    height: 34px;
+    padding: 0 7px;
+  }
+
+  .topbar-utility-popover.open {
+    max-height: calc(100dvh - 50px - var(--sat) - var(--sab));
+  }
+
+  /* Compact Landscape Workspace Modes */
+  .drawer {
+    display: flex;
+    border-top: none;
+    border-left: 1px solid var(--border-steel);
+  }
+
+  .workspace,
+  .workspace.mode-split {
+    grid-template-columns: minmax(0, 1fr) min(310px, 46vw);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .workspace.mode-map {
+    grid-template-columns: minmax(0, 1fr) 0px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .workspace.mode-map .drawer {
+    display: none;
+  }
+
+  .workspace.mode-drawer {
+    grid-template-columns: 0px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .workspace.mode-drawer .canvas-stage {
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .workspace.mode-drawer .drawer {
+    display: flex;
+    border-left: none;
+  }
+
+  .workspace.mode-drawer .drawer-sheet-bar {
+    padding-left: calc(10px + var(--sal));
+  }
+
+  .workspace.mode-drawer .tab-bar {
+    padding-left: var(--sal);
+  }
+
+  .workspace.mode-drawer .drawer-content {
+    padding-left: calc(10px + var(--sal));
+  }
+
+  .workspace.mode-split .drawer-content,
+  .workspace.mode-drawer .drawer-content {
+    display: flex;
+  }
+
+  .drawer-sheet-bar {
+    display: flex;
+    padding: 4px calc(8px + var(--sar)) 4px 8px;
+  }
+
+  .view-switch-btn {
+    min-height: 36px;
+    min-width: 46px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow-x: hidden;
+    padding-left: 0;
+    padding-right: var(--sar);
+    padding-bottom: 0;
+  }
+
+  .tab-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 44px;
+    min-width: 0;
+    padding: 4px 2px;
+    font-size: 10px;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .tab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  .tab-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .tab-label-full {
+    display: none;
+  }
+
+  .tab-label-short {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .drawer-content {
+    padding: 8px calc(8px + var(--sar)) calc(12px + var(--sab)) 8px;
+    gap: 8px;
+  }
+
+  .drawer .btn,
+  .drawer .btn-sm,
+  .drawer .chip-btn,
+  .drawer .role-select {
+    min-height: 38px;
+    padding: 6px 8px;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .card-actions-shop,
+  .card-actions-fleet {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .card-actions-shop .readiness-badge {
+    grid-column: 1 / -1;
+  }
+
+  .card-actions-shop .btn,
+  .card-actions-fleet .btn,
+  .card-actions-fleet .role-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .card-actions-racks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .card-actions-racks .btn {
+    flex: 1 1 calc(50% - 3px);
+    min-width: 108px;
+  }
+
+  /* Compact Landscape Canvas Overlays */
+  .map-fab-group {
+    top: 6px;
+    right: 6px;
+  }
+
+  .workspace.mode-map .map-fab-group {
+    right: calc(8px + var(--sar));
+  }
+
+  .map-expand-btn {
+    display: none;
+  }
+
+  .workspace.mode-map .map-expand-btn {
+    display: inline-flex;
+  }
+
+  .challenge-banner,
+  .tutorial-card,
+  .event-banner {
+    margin: 4px 8px 0 calc(8px + var(--sal));
+    padding: 4px 8px;
+  }
+
+  .workspace.mode-map .challenge-banner,
+  .workspace.mode-map .event-banner {
+    margin-right: calc(8px + var(--sar));
+  }
+
+  .challenge-banner {
+    gap: 2px;
+  }
+
+  .challenge-banner-title {
+    display: none;
+  }
+
+  .challenge-stat-group {
+    gap: 8px;
+    font-size: 10.5px;
+  }
+
+  .challenge-progress-row {
+    font-size: 10px;
+    gap: 6px;
+  }
+
+  .canvas-footer-bar {
+    left: calc(8px + var(--sal));
+    right: 8px;
+    bottom: calc(6px + var(--sab));
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .workspace.mode-map .canvas-footer-bar {
+    right: calc(8px + var(--sar));
+  }
+
+  .inspector-pill {
+    width: auto;
+    max-width: calc(100% - 92px);
+    padding: 5px 8px;
+  }
+
+  /* Compact Landscape Start Screen, Modal & Coach Card */
+  .start-screen {
+    padding: calc(10px + var(--sat)) calc(14px + var(--sar)) calc(18px + var(--sab)) calc(14px + var(--sal));
+  }
+
+  .start-container {
+    gap: 10px;
+  }
+
+  .start-header {
+    padding: 9px 12px;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+
+  .start-brand {
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brand-mark-lg {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+
+  .start-title {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+
+  .start-subtitle {
+    margin-top: 2px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .start-profile {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .callsign-input {
+    width: 132px;
+    min-height: 36px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  #btn-start-mute {
+    min-height: 36px;
+    padding: 5px 9px;
+    white-space: nowrap;
   }
 
   .mode-grid {
@@ -1537,17 +2911,110 @@ select {
   }
 
   .mode-card {
-    padding: 12px 14px;
+    padding: 11px 13px;
+    gap: 6px;
   }
 
-  .challenge-banner {
-    margin: 4px 8px 0;
-    padding: 4px 10px;
+  .mode-bullets {
+    display: none;
+  }
+
+  .mode-actions .btn {
+    min-height: 40px;
+  }
+
+  .modal-backdrop {
+    padding: calc(8px + var(--sat)) calc(12px + var(--sar)) calc(8px + var(--sab)) calc(12px + var(--sal));
+  }
+
+  .modal-card,
+  .modal-card.wide {
+    padding: 12px 14px;
+    gap: 8px;
+    max-height: calc(100dvh - 16px - var(--sat) - var(--sab));
+  }
+
+  .modal-title {
+    font-size: 15px;
+  }
+
+  .modal-summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .modal-stat-box {
+    padding: 6px 8px;
   }
 
   .coach-card {
-    padding: 9px 11px;
+    padding: 8px 10px;
     gap: 5px;
+  }
+
+  .coach-title {
+    font-size: 13px;
+  }
+
+  .coach-action {
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  .coach-why-box {
+    padding: 5px 8px;
+    gap: 2px;
+  }
+
+  .coach-why-text {
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+
+  .coach-card .btn {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
+
+  #btn-coach-exit {
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+  }
+}
+
+/* Apple Safari Install Tip & iOS Auto-Zoom Prevention */
+.apple-install-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-steel);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.apple-install-banner strong {
+  color: var(--text-primary);
+}
+
+.apple-install-banner .btn {
+  flex-shrink: 0;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+@supports (-webkit-touch-callout: none) {
+  .callsign-input {
+    font-size: 16px;
   }
 }
 
@@ -1614,6 +3081,13 @@ select {
         </article>
       </div>
 
+      <div class="apple-install-banner hidden" id="apple-install-banner" role="region" aria-label="Install on iPhone or iPad">
+        <div class="apple-install-text">
+          <strong>Install on iPhone / iPad:</strong> Tap Safari&rsquo;s <strong>Share</strong> icon, then <strong>Add to Home Screen</strong> for full-screen offline play.
+        </div>
+        <button class="btn btn-sm" id="btn-dismiss-apple-install" type="button" aria-label="Dismiss install tip">&times;</button>
+      </div>
+
       <section class="ladder-section" aria-label="Executive Ladder Board">
         <div class="ladder-header">
           <div>
@@ -1661,25 +3135,31 @@ select {
         </div>
       </div>
 
+      <span class="clock-box topbar-clock" id="hud-clock">Day 1 · 08:00</span>
+
       <div class="controls-strip">
-        <span class="clock-box" id="hud-clock">Day 1 · 08:00</span>
         <div class="speed-group" role="group" aria-label="Simulation speed">
-          <button class="speed-btn" id="btn-speed-0" data-speed="0" title="Pause" aria-label="Pause simulation">
+          <button class="speed-btn" id="btn-speed-0" data-speed="0" type="button" title="Pause" aria-label="Pause simulation">
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1" width="2.5" height="8" rx="0.5"/><rect x="6" y="1" width="2.5" height="8" rx="0.5"/></svg>
           </button>
-          <button class="speed-btn active" id="btn-speed-1" data-speed="1">1x</button>
-          <button class="speed-btn" id="btn-speed-2" data-speed="2">2x</button>
-          <button class="speed-btn" id="btn-speed-4" data-speed="4">4x</button>
+          <button class="speed-btn active" id="btn-speed-1" data-speed="1" type="button">1x</button>
+          <button class="speed-btn" id="btn-speed-2" data-speed="2" type="button">2x</button>
+          <button class="speed-btn" id="btn-speed-4" data-speed="4" type="button">4x</button>
         </div>
-        <button class="icon-btn" id="btn-leaderboard">Ladder</button>
-        <button class="icon-btn" id="btn-mute">Sound: ON</button>
-        <button class="icon-btn" id="btn-fit-view">Fit View</button>
-        <button class="icon-btn danger" id="btn-new-game">Restart</button>
-        <button class="icon-btn" id="btn-menu">Modes</button>
+        <button class="icon-btn topbar-menu-btn" id="btn-topbar-menu" type="button" aria-label="More controls" aria-haspopup="true" aria-expanded="false" aria-controls="topbar-utility-popover">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="2.5" y1="4" x2="13.5" y2="4"/><line x1="2.5" y1="8" x2="13.5" y2="8"/><line x1="2.5" y1="12" x2="13.5" y2="12"/></svg>
+        </button>
+        <div class="topbar-utility-popover" id="topbar-utility-popover" role="menu">
+          <button class="icon-btn" id="btn-leaderboard" type="button" role="menuitem">Ladder</button>
+          <button class="icon-btn" id="btn-mute" type="button" role="menuitem">Sound: ON</button>
+          <button class="icon-btn" id="btn-fit-view" type="button" role="menuitem">Fit View</button>
+          <button class="icon-btn danger" id="btn-new-game" type="button" role="menuitem">Restart</button>
+          <button class="icon-btn" id="btn-menu" type="button" role="menuitem">Modes</button>
+        </div>
       </div>
     </header>
 
-    <main class="workspace">
+    <main class="workspace mode-split" id="workspace">
       <section class="canvas-stage" aria-label="Warehouse Floor">
         <div class="stage-banners" id="stage-banners">
           <div class="challenge-banner" id="challenge-banner" style="display:none"></div>
@@ -1690,21 +3170,24 @@ select {
           <canvas id="warehouse-canvas"></canvas>
 
           <div class="map-fab-group" id="map-fab-group">
-            <button class="map-fab" id="btn-zoom-in" title="Zoom In" aria-label="Zoom In">+</button>
-            <button class="map-fab" id="btn-zoom-out" title="Zoom Out" aria-label="Zoom Out">−</button>
-            <button class="map-fab map-expand-btn" id="btn-expand-map" title="Toggle Map Size">Expand Map</button>
+            <button class="map-fab" id="btn-zoom-in" type="button" title="Zoom In" aria-label="Zoom In">+</button>
+            <button class="map-fab" id="btn-zoom-out" type="button" title="Zoom Out" aria-label="Zoom Out">−</button>
+            <button class="map-fab map-expand-btn" id="btn-expand-map" type="button" title="Toggle Map Size" aria-pressed="false">Expand Map</button>
           </div>
 
           <div class="canvas-footer-bar">
-            <div class="legend-bar">
-              <span class="legend-item"><span class="swatch" style="background:#0097A7"></span>Baoli</span>
-              <span class="legend-item"><span class="swatch" style="background:#F36F21"></span>STILL</span>
-              <span class="legend-item"><span class="swatch" style="background:#E1251B"></span>Linde MH</span>
-              <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>iGo AGV</span>
-              <span class="legend-item"><span class="swatch" style="background:#3B82F6"></span>Std 1.2t</span>
-              <span class="legend-item"><span class="swatch" style="background:#10B981"></span>Retail 1.5t</span>
-              <span class="legend-item"><span class="swatch" style="background:#E11D48"></span>E-Com 0.8t</span>
-              <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>Heavy 3.5t</span>
+            <div class="legend-wrap" id="legend-wrap">
+              <button class="legend-toggle-btn" id="btn-legend-toggle" type="button" aria-expanded="false" aria-controls="canvas-legend">Legend</button>
+              <div class="legend-bar" id="canvas-legend">
+                <span class="legend-item"><span class="swatch" style="background:#0097A7"></span>Baoli</span>
+                <span class="legend-item"><span class="swatch" style="background:#F36F21"></span>STILL</span>
+                <span class="legend-item"><span class="swatch" style="background:#E1251B"></span>Linde MH</span>
+                <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>iGo AGV</span>
+                <span class="legend-item"><span class="swatch" style="background:#3B82F6"></span>Std 1.2t</span>
+                <span class="legend-item"><span class="swatch" style="background:#10B981"></span>Retail 1.5t</span>
+                <span class="legend-item"><span class="swatch" style="background:#E11D48"></span>E-Com 0.8t</span>
+                <span class="legend-item"><span class="swatch" style="background:#F59E0B"></span>Heavy 3.5t</span>
+              </div>
             </div>
 
             <div class="inspector-pill" id="inspector-pill" style="display:none"></div>
@@ -1713,12 +3196,40 @@ select {
       </section>
 
       <aside class="drawer" aria-label="Logistics Control Drawer">
+        <div class="drawer-sheet-bar" id="drawer-sheet-bar">
+          <span class="sheet-context" id="drawer-sheet-context">KION Shop</span>
+          <div class="view-switcher" id="view-switcher" role="group" aria-label="Workspace layout">
+            <button class="view-switch-btn" id="btn-view-map" type="button" data-layout="map" aria-pressed="false">Map</button>
+            <button class="view-switch-btn active" id="btn-view-split" type="button" data-layout="split" aria-pressed="true">Split</button>
+            <button class="view-switch-btn" id="btn-view-drawer" type="button" data-layout="drawer" aria-pressed="false">Panel</button>
+          </div>
+        </div>
         <nav class="tab-bar" role="tablist">
-          <button class="tab-btn active" id="tab-shop" data-tab="shop">KION Shop</button>
-          <button class="tab-btn" id="tab-fleet" data-tab="fleet">My Trucks</button>
-          <button class="tab-btn" id="tab-contracts" data-tab="contracts">3PL &amp; Orders</button>
-          <button class="tab-btn" id="tab-facility" data-tab="facility">Expand</button>
-          <button class="tab-btn" id="tab-tech" data-tab="tech">Tech &amp; P&amp;L</button>
+          <button class="tab-btn active" id="tab-shop" data-tab="shop" type="button" role="tab" aria-selected="true">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h11l-.8 8H3.3l-.8-8z"/><path d="M5.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5"/></svg></span>
+            <span class="tab-label-full">KION Shop</span>
+            <span class="tab-label-short">Shop</span>
+          </button>
+          <button class="tab-btn" id="tab-fleet" data-tab="fleet" type="button" role="tab" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11V6.5h4.5l1.5 2h2V11H2z"/><path d="M11 3v8h3"/><circle cx="4.5" cy="12" r="1.4"/><circle cx="8.8" cy="12" r="1.4"/></svg></span>
+            <span class="tab-label-full">My Trucks</span>
+            <span class="tab-label-short">Fleet</span>
+          </button>
+          <button class="tab-btn" id="tab-contracts" data-tab="contracts" type="button" role="tab" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="10" height="11.5" rx="1.5"/><path d="M6 2.5v1.5h4V2.5"/><path d="M5.5 7.5h5M5.5 10.5h3.5"/></svg></span>
+            <span class="tab-label-full">3PL &amp; Orders</span>
+            <span class="tab-label-short">Orders</span>
+          </button>
+          <button class="tab-btn" id="tab-facility" data-tab="facility" type="button" role="tab" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.5" width="4.8" height="4.8" rx="0.8"/><rect x="9" y="2.5" width="4.8" height="4.8" rx="0.8"/><rect x="2.2" y="9" width="4.8" height="4.8" rx="0.8"/><path d="M11.4 9.2v4.4M9.2 11.4h4.4"/></svg></span>
+            <span class="tab-label-full">Expand</span>
+            <span class="tab-label-short">Expand</span>
+          </button>
+          <button class="tab-btn" id="tab-tech" data-tab="tech" type="button" role="tab" aria-selected="false">
+            <span class="tab-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13h11"/><path d="M3.5 10l3-3.2 2.5 2 3.5-4.3"/><path d="M10.5 4.5h2v2"/></svg></span>
+            <span class="tab-label-full">Tech &amp; P&amp;L</span>
+            <span class="tab-label-short">Tech</span>
+          </button>
         </nav>
         <div class="drawer-content" id="drawer-content"></div>
       </aside>
@@ -2711,6 +4222,8 @@ select {
     muted = false;
   }
 
+  let iosBufferUnlocked = false;
+
   function ensureContext() {
     if (muted) return null;
     if (!ctx) {
@@ -2720,6 +4233,16 @@ select {
     }
     if (ctx.state === 'suspended') {
       ctx.resume().catch(function () {});
+    }
+    if (!iosBufferUnlocked && ctx) {
+      try {
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        iosBufferUnlocked = true;
+      } catch (_) {}
     }
     return ctx;
   }
@@ -2751,6 +4274,10 @@ select {
   function haptic(kind) {
     if (muted) return;
     try {
+      if (window.AppleHost && typeof window.AppleHost.haptic === 'function') {
+        window.AppleHost.haptic(kind || 'light');
+        return;
+      }
       if (window.AndroidHost && typeof window.AndroidHost.haptic === 'function') {
         window.AndroidHost.haptic(kind || 'light');
         return;
@@ -5954,7 +7481,10 @@ select {
   function readRawStorage() {
     try {
       let raw = null;
-      if (window.AndroidHost && typeof window.AndroidHost.loadState === 'function') {
+      if (window.AppleHost && typeof window.AppleHost.loadState === 'function') {
+        raw = window.AppleHost.loadState();
+      }
+      if (!raw && window.AndroidHost && typeof window.AndroidHost.loadState === 'function') {
         raw = window.AndroidHost.loadState();
       }
       if (!raw) {
@@ -5969,6 +7499,11 @@ select {
   function writeRawStorage(serialized) {
     try {
       localStorage.setItem(SAVE_KEY, serialized);
+    } catch (_) {}
+    try {
+      if (window.AppleHost && typeof window.AppleHost.saveState === 'function') {
+        window.AppleHost.saveState(serialized);
+      }
     } catch (_) {}
     try {
       if (window.AndroidHost && typeof window.AndroidHost.saveState === 'function') {
@@ -6230,6 +7765,7 @@ select {
     let dpr = Math.min(2, window.devicePixelRatio || 1);
     let viewW = 900;
     let viewH = 600;
+    let hasSized = false;
 
     // Camera state: screenX = offsetX + worldX * scale
     const cam = {
@@ -6242,6 +7778,9 @@ select {
     let dragState = null;
     let floorPattern = null;
     let animTime = 0;
+    let camAnim = null;
+    let lastEmptyTap = null;
+    const tapRipples = [];
 
     function buildFloorPattern() {
       const off = document.createElement('canvas');
@@ -6269,32 +7808,196 @@ select {
       floorPattern = ctx.createPattern(off, 'repeat');
     }
 
-    function fitView() {
+    function isCompactViewport() {
+      return viewW <= 768 || viewH <= 420;
+    }
+
+    function getFitPadding() {
+      if (isCompactViewport()) {
+        return { padX: 6, padTop: 6, padBottom: 12 };
+      }
+      return { padX: 16, padTop: 14, padBottom: 46 };
+    }
+
+    function getFitMetrics() {
       const worldW = KION.DATA.GRID.WIDTH;
       const worldH = KION.DATA.GRID.HEIGHT;
-      const padTop = 14;
-      const padBottom = 46;
-      const padX = 16;
-      const sx = (viewW - padX * 2) / worldW;
-      const sy = (viewH - padTop - padBottom) / worldH;
-      cam.scale = Math.max(0.35, Math.min(2.2, Math.min(sx, sy)));
-      cam.offsetX = (viewW - worldW * cam.scale) * 0.5;
-      cam.offsetY = padTop + (viewH - padTop - padBottom - worldH * cam.scale) * 0.5;
+      const pad = getFitPadding();
+      const availW = Math.max(40, viewW - pad.padX * 2);
+      const availH = Math.max(40, viewH - pad.padTop - pad.padBottom);
+      const sx = availW / worldW;
+      const sy = availH / worldH;
+      const scale = Math.max(0.18, Math.min(2.2, Math.min(sx, sy)));
+      const offsetX = (viewW - worldW * scale) * 0.5;
+      const offsetY = pad.padTop + (viewH - pad.padTop - pad.padBottom - worldH * scale) * 0.5;
+      return {
+        scale: scale,
+        offsetX: offsetX,
+        offsetY: offsetY,
+        padX: pad.padX,
+        padTop: pad.padTop,
+        padBottom: pad.padBottom
+      };
+    }
+
+    function getZoomBounds() {
+      const fit = getFitMetrics();
+      const minScale = Math.max(0.16, Math.min(0.38, fit.scale * 0.9));
+      const maxScale = Math.max(2.5, Math.min(3.2, fit.scale * 3.2));
+      return { minScale: minScale, maxScale: maxScale, fitScale: fit.scale };
+    }
+
+    function clampOffsetsForScale(scale, offsetX, offsetY) {
+      const worldW = KION.DATA.GRID.WIDTH;
+      const worldH = KION.DATA.GRID.HEIGHT;
+      const scaledW = worldW * scale;
+      const scaledH = worldH * scale;
+      const pad = getFitPadding();
+
+      // Symmetric extra slack over fit padding keeps fitView centered inside the clamp interval
+      // while letting zoomed-in users inspect corners clearly past edge overlays/FABs
+      const extraX = Math.min(viewW * 0.14, 48);
+      const extraY = Math.min(viewH * 0.14, 44);
+      const slackX = pad.padX + extraX;
+      const slackTop = pad.padTop + extraY;
+      const slackBottom = pad.padBottom + extraY;
+
+      const xA = slackX;
+      const xB = viewW - slackX - scaledW;
+      const loX = Math.min(xA, xB);
+      const hiX = Math.max(xA, xB);
+
+      const yA = slackTop;
+      const yB = viewH - slackBottom - scaledH;
+      const loY = Math.min(yA, yB);
+      const hiY = Math.max(yA, yB);
+
+      return {
+        offsetX: Math.max(loX, Math.min(hiX, offsetX)),
+        offsetY: Math.max(loY, Math.min(hiY, offsetY))
+      };
+    }
+
+    function clampCamera() {
+      const bounds = getZoomBounds();
+      cam.scale = Math.max(bounds.minScale, Math.min(bounds.maxScale, cam.scale));
+      const clamped = clampOffsetsForScale(cam.scale, cam.offsetX, cam.offsetY);
+      cam.offsetX = clamped.offsetX;
+      cam.offsetY = clamped.offsetY;
+    }
+
+    function startCameraAnim(targetScale, targetOffsetX, targetOffsetY, targetUserAdjusted, duration) {
+      camAnim = {
+        startScale: cam.scale,
+        startOffsetX: cam.offsetX,
+        startOffsetY: cam.offsetY,
+        targetScale: targetScale,
+        targetOffsetX: targetOffsetX,
+        targetOffsetY: targetOffsetY,
+        targetUserAdjusted: Boolean(targetUserAdjusted),
+        elapsed: 0,
+        duration: duration || 0.25
+      };
+    }
+
+    function updateCameraAnim(dt) {
+      if (!camAnim) return;
+      camAnim.elapsed += dt;
+      const t = Math.min(1, camAnim.elapsed / camAnim.duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      cam.scale = camAnim.startScale + (camAnim.targetScale - camAnim.startScale) * ease;
+      cam.offsetX = camAnim.startOffsetX + (camAnim.targetOffsetX - camAnim.startOffsetX) * ease;
+      cam.offsetY = camAnim.startOffsetY + (camAnim.targetOffsetY - camAnim.startOffsetY) * ease;
+      if (t >= 1) {
+        cam.scale = camAnim.targetScale;
+        cam.offsetX = camAnim.targetOffsetX;
+        cam.offsetY = camAnim.targetOffsetY;
+        cam.userAdjusted = camAnim.targetUserAdjusted;
+        camAnim = null;
+      }
+      clampCamera();
+    }
+
+    function spawnTapRipple(wx, wy, kind, truckId, isTouch) {
+      tapRipples.push({
+        wx: wx,
+        wy: wy,
+        kind: kind || 'FLOOR',
+        truckId: truckId || null,
+        isTouch: Boolean(isTouch),
+        age: 0,
+        duration: 0.35
+      });
+      if (tapRipples.length > 6) {
+        tapRipples.shift();
+      }
+    }
+
+    function fitView() {
+      camAnim = null;
+      lastEmptyTap = null;
+      const fit = getFitMetrics();
+      cam.scale = fit.scale;
+      cam.offsetX = fit.offsetX;
+      cam.offsetY = fit.offsetY;
       cam.userAdjusted = false;
     }
 
     function resize() {
+      if (!canvas.parentElement) return;
       const rect = canvas.parentElement.getBoundingClientRect();
-      viewW = Math.max(200, Math.floor(rect.width));
-      viewH = Math.max(200, Math.floor(rect.height));
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.floor(viewW * dpr);
-      canvas.height = Math.floor(viewH * dpr);
+      if (rect.width < 2 || rect.height < 2) return;
+
+      const nextW = Math.floor(rect.width);
+      const nextH = Math.floor(rect.height);
+      const nextDpr = Math.min(2, window.devicePixelRatio || 1);
+
+      if (hasSized && nextW === viewW && nextH === viewH && nextDpr === dpr) {
+        if (!camAnim) clampCamera();
+        return;
+      }
+
+      const prevW = viewW;
+      const prevH = viewH;
+      const prevFit = getFitMetrics();
+      const hadSized = hasSized;
+      const centerWorld = screenToWorld(prevW * 0.5, prevH * 0.5);
+
+      viewW = nextW;
+      viewH = nextH;
+      dpr = nextDpr;
+      hasSized = true;
+
+      const targetCanvasW = Math.max(1, Math.round(viewW * dpr));
+      const targetCanvasH = Math.max(1, Math.round(viewH * dpr));
+      if (canvas.width !== targetCanvasW) canvas.width = targetCanvasW;
+      if (canvas.height !== targetCanvasH) canvas.height = targetCanvasH;
       canvas.style.width = viewW + 'px';
       canvas.style.height = viewH + 'px';
-      if (!cam.userAdjusted) {
+
+      if (!hadSized || !cam.userAdjusted) {
         fitView();
+        return;
       }
+
+      camAnim = null;
+      lastEmptyTap = null;
+
+      const orientationFlipped =
+        (prevW > prevH) !== (viewW > viewH) &&
+        Math.abs(prevW - viewW) > 50 &&
+        Math.abs(prevH - viewH) > 50;
+
+      if (orientationFlipped && cam.scale <= prevFit.scale * 1.18) {
+        fitView();
+        return;
+      }
+
+      const bounds = getZoomBounds();
+      cam.scale = Math.max(bounds.minScale, Math.min(bounds.maxScale, cam.scale));
+      cam.offsetX = viewW * 0.5 - centerWorld.x * cam.scale;
+      cam.offsetY = viewH * 0.5 - centerWorld.y * cam.scale;
+      clampCamera();
     }
 
     function screenToWorld(sx, sy) {
@@ -6304,7 +8007,7 @@ select {
       };
     }
 
-    // Pointer interaction: pan, pinch-zoom, wheel zoom, and hit-test
+    // Pointer interaction: pan, pinch-zoom, wheel zoom, double-tap, and hit-test
     let latestState = null;
     const activePointers = new Map();
     let pinchState = null;
@@ -6318,26 +8021,44 @@ select {
     }
 
     function zoomAt(factor, sx, sy) {
+      camAnim = null;
       const before = screenToWorld(sx, sy);
-      const nextScale = Math.max(0.38, Math.min(2.5, cam.scale * factor));
+      const bounds = getZoomBounds();
+      const nextScale = Math.max(bounds.minScale, Math.min(bounds.maxScale, cam.scale * factor));
       cam.scale = nextScale;
       cam.offsetX = sx - before.x * cam.scale;
       cam.offsetY = sy - before.y * cam.scale;
       cam.userAdjusted = true;
+      clampCamera();
     }
 
     function zoomBy(factor) {
+      lastEmptyTap = null;
       zoomAt(factor, viewW * 0.5, viewH * 0.5);
     }
 
     canvas.addEventListener('pointerdown', function (e) {
+      const pType = e.pointerType || 'mouse';
+      if (pType === 'mouse' && e.button !== 0) return;
       if (KION.Audio) KION.Audio.unlock();
+      camAnim = null;
+
+      // Clear any stale mouse pointer if a previous mouseup was lost
+      if (pType === 'mouse' && activePointers.size > 0) {
+        activePointers.forEach(function (val, key) {
+          if (val.pointerType === 'mouse' && key !== e.pointerId) {
+            activePointers.delete(key);
+          }
+        });
+      }
+
       const pos = getPointerPos(e);
-      activePointers.set(e.pointerId, pos);
+      activePointers.set(e.pointerId, { x: pos.x, y: pos.y, pointerType: pType });
 
       if (activePointers.size === 1) {
         dragState = {
           id: e.pointerId,
+          pointerType: pType,
           startX: pos.x,
           startY: pos.y,
           lastX: pos.x,
@@ -6352,6 +8073,7 @@ select {
           midX: (pts[0].x + pts[1].x) * 0.5,
           midY: (pts[0].y + pts[1].y) * 0.5
         };
+        lastEmptyTap = null;
         if (dragState) dragState.moved = true;
       }
 
@@ -6362,8 +8084,13 @@ select {
 
     canvas.addEventListener('pointermove', function (e) {
       if (!activePointers.has(e.pointerId)) return;
+      const existing = activePointers.get(e.pointerId);
       const pos = getPointerPos(e);
-      activePointers.set(e.pointerId, pos);
+      activePointers.set(e.pointerId, {
+        x: pos.x,
+        y: pos.y,
+        pointerType: e.pointerType || existing.pointerType || 'mouse'
+      });
 
       if (activePointers.size >= 2 && pinchState) {
         const pts = Array.from(activePointers.values());
@@ -6371,9 +8098,15 @@ select {
         const newMidX = (pts[0].x + pts[1].x) * 0.5;
         const newMidY = (pts[0].y + pts[1].y) * 0.5;
         const ratio = newDist / pinchState.dist;
-        zoomAt(ratio, newMidX, newMidY);
-        cam.offsetX += newMidX - pinchState.midX;
-        cam.offsetY += newMidY - pinchState.midY;
+
+        const worldMid = screenToWorld(pinchState.midX, pinchState.midY);
+        const bounds = getZoomBounds();
+        cam.scale = Math.max(bounds.minScale, Math.min(bounds.maxScale, cam.scale * ratio));
+        cam.offsetX = newMidX - worldMid.x * cam.scale;
+        cam.offsetY = newMidY - worldMid.y * cam.scale;
+        cam.userAdjusted = true;
+        clampCamera();
+
         pinchState.dist = newDist;
         pinchState.midX = newMidX;
         pinchState.midY = newMidY;
@@ -6383,13 +8116,16 @@ select {
       if (!dragState || dragState.id !== e.pointerId) return;
       const dx = pos.x - dragState.lastX;
       const dy = pos.y - dragState.lastY;
-      if (Math.hypot(pos.x - dragState.startX, pos.y - dragState.startY) > 6) {
+      const moveThreshold = dragState.pointerType === 'touch' ? 10 : 6;
+      if (Math.hypot(pos.x - dragState.startX, pos.y - dragState.startY) > moveThreshold) {
         dragState.moved = true;
+        lastEmptyTap = null;
       }
       if (dragState.moved) {
         cam.offsetX += dx;
         cam.offsetY += dy;
         cam.userAdjusted = true;
+        clampCamera();
       }
       dragState.lastX = pos.x;
       dragState.lastY = pos.y;
@@ -6397,6 +8133,7 @@ select {
 
     function onPointerEnd(e) {
       const pos = getPointerPos(e);
+      const ended = activePointers.get(e.pointerId);
       activePointers.delete(e.pointerId);
 
       if (activePointers.size === 1) {
@@ -6404,6 +8141,7 @@ select {
         pinchState = null;
         dragState = {
           id: entry[0],
+          pointerType: entry[1].pointerType || 'touch',
           startX: entry[1].x,
           startY: entry[1].y,
           lastX: entry[1].x,
@@ -6415,10 +8153,15 @@ select {
 
       if (activePointers.size === 0) {
         const wasClick = e.type === 'pointerup' && dragState && !dragState.moved;
+        const pointerType =
+          e.pointerType ||
+          (dragState && dragState.pointerType) ||
+          (ended && ended.pointerType) ||
+          'mouse';
         dragState = null;
         pinchState = null;
         if (wasClick && latestState) {
-          handleCanvasClick(latestState, pos.x, pos.y);
+          handleCanvasClick(latestState, pos.x, pos.y, pointerType);
         }
       }
     }
@@ -6428,20 +8171,33 @@ select {
 
     canvas.addEventListener('wheel', function (e) {
       e.preventDefault();
+      lastEmptyTap = null;
       const pos = getPointerPos(e);
       const factor = e.deltaY < 0 ? 1.12 : 0.89;
       zoomAt(factor, pos.x, pos.y);
     }, { passive: false });
 
-    function handleCanvasClick(state, sx, sy) {
-      const w = screenToWorld(sx, sy);
+    function hitTestCanvas(state, w, pointerType) {
       const T = KION.DATA.GRID.TILE;
       const gx = w.x / T;
       const gy = w.y / T;
+      const isTouch = pointerType === 'touch';
+      const tilePx = Math.max(4, T * cam.scale);
 
-      // 1. Check forklifts first
+      // Compute screen-pixel-consistent touch target radii converted into world tiles
+      const truckDirectRadius = isTouch
+        ? Math.min(1.65, Math.max(0.72, 24 / tilePx))
+        : 0.72;
+      const truckLooseRadius = isTouch
+        ? Math.min(2.35, Math.max(0.72, 28 / tilePx))
+        : 0.72;
+
+      // 1. Check forklifts first (direct priority even over bays/chargers)
       let hitTruck = null;
-      let bestDist = 0.72;
+      let bestDist = truckDirectRadius;
+      let looseTruck = null;
+      let bestLooseDist = truckLooseRadius;
+
       for (let i = 0; i < state.trucks.length; i++) {
         const trk = state.trucks[i];
         const d = Math.hypot(trk.x - gx, trk.y - gy);
@@ -6449,59 +8205,217 @@ select {
           bestDist = d;
           hitTruck = trk;
         }
-      }
-      if (hitTruck) {
-        state.selectedTruckId = hitTruck.id;
-        state.selectedSlot = null;
-        if (onSelectCallback) onSelectCallback({ kind: 'TRUCK', id: hitTruck.id });
-        return;
+        if (isTouch && d < bestLooseDist) {
+          bestLooseDist = d;
+          looseTruck = trk;
+        }
       }
 
-      // 2. Check Rack Bays
+      if (hitTruck) {
+        return {
+          selection: { kind: 'TRUCK', id: hitTruck.id },
+          wx: hitTruck.x * T,
+          wy: hitTruck.y * T,
+          truckId: hitTruck.id
+        };
+      }
+
+      function distToRect(rx, ry, rw, rh) {
+        const dx = Math.max(rx - gx, 0, gx - (rx + rw));
+        const dy = Math.max(ry - gy, 0, gy - (ry + rh));
+        return Math.hypot(dx, dy);
+      }
+
+      function clampedWorldPoint(rx, ry, rw, rh) {
+        const insetX = Math.min(rw * 0.25, 0.35);
+        const insetY = Math.min(rh * 0.25, 0.35);
+        const cx = Math.max(rx + insetX, Math.min(rx + rw - insetX, gx));
+        const cy = Math.max(ry + insetY, Math.min(ry + rh - insetY, gy));
+        return { wx: cx * T, wy: cy * T };
+      }
+
+      // 2. Check exact interior hits for Rack Bays, Charger Bays, and Docks
       for (let i = 0; i < state.bays.length; i++) {
         const b = state.bays[i];
         if (gx >= b.x && gx <= b.x + b.w && gy >= b.y && gy <= b.y + b.h) {
-          state.selectedTruckId = null;
-          state.selectedSlot = { kind: 'BAY', id: b.id };
-          if (onSelectCallback) onSelectCallback({ kind: 'BAY', id: b.id });
-          return;
+          return {
+            selection: { kind: 'BAY', id: b.id },
+            wx: w.x,
+            wy: w.y,
+            truckId: null
+          };
         }
       }
 
-      // 3. Check Charger Bays
       for (let i = 0; i < state.chargers.length; i++) {
         const c = state.chargers[i];
         if (gx >= c.x && gx <= c.x + c.w && gy >= c.y && gy <= c.y + c.h) {
-          state.selectedTruckId = null;
-          state.selectedSlot = { kind: 'CHARGER', id: c.id };
-          if (onSelectCallback) onSelectCallback({ kind: 'CHARGER', id: c.id });
-          return;
+          return {
+            selection: { kind: 'CHARGER', id: c.id },
+            wx: w.x,
+            wy: w.y,
+            truckId: null
+          };
         }
       }
 
-      // 4. Check Docks In/Out
       for (let i = 0; i < state.docksIn.length; i++) {
         const d = state.docksIn[i];
         if (gx >= 0 && gx <= 4.2 && gy >= d.rows[0] && gy <= d.rows[1] + 1) {
-          state.selectedTruckId = null;
-          state.selectedSlot = { kind: 'DOCK_IN', id: d.id };
-          if (onSelectCallback) onSelectCallback({ kind: 'DOCK_IN', id: d.id });
-          return;
-        }
-      }
-      for (let i = 0; i < state.docksOut.length; i++) {
-        const d = state.docksOut[i];
-        if (gx >= 27.8 && gx <= 32 && gy >= d.rows[0] && gy <= d.rows[1] + 1) {
-          state.selectedTruckId = null;
-          state.selectedSlot = { kind: 'DOCK_OUT', id: d.id };
-          if (onSelectCallback) onSelectCallback({ kind: 'DOCK_OUT', id: d.id });
-          return;
+          return {
+            selection: { kind: 'DOCK_IN', id: d.id },
+            wx: w.x,
+            wy: w.y,
+            truckId: null
+          };
         }
       }
 
+      for (let i = 0; i < state.docksOut.length; i++) {
+        const d = state.docksOut[i];
+        if (gx >= 27.8 && gx <= 32 && gy >= d.rows[0] && gy <= d.rows[1] + 1) {
+          return {
+            selection: { kind: 'DOCK_OUT', id: d.id },
+            wx: w.x,
+            wy: w.y,
+            truckId: null
+          };
+        }
+      }
+
+      // 3. Touch-friendly forgiveness pass outside exact bounds (nearest target wins)
+      if (isTouch) {
+        if (looseTruck) {
+          return {
+            selection: { kind: 'TRUCK', id: looseTruck.id },
+            wx: looseTruck.x * T,
+            wy: looseTruck.y * T,
+            truckId: looseTruck.id
+          };
+        }
+
+        const dockPad = Math.min(1.05, Math.max(0.25, 16 / tilePx));
+        const chargerPad = Math.min(0.85, Math.max(0.22, 14 / tilePx));
+        const bayPad = Math.min(0.45, Math.max(0.15, 10 / tilePx));
+
+        let bestSlot = null;
+        let bestSlotDist = Infinity;
+
+        for (let i = 0; i < state.chargers.length; i++) {
+          const c = state.chargers[i];
+          const dist = distToRect(c.x, c.y, c.w, c.h);
+          if (dist <= chargerPad && dist < bestSlotDist) {
+            bestSlotDist = dist;
+            const pt = clampedWorldPoint(c.x, c.y, c.w, c.h);
+            bestSlot = { selection: { kind: 'CHARGER', id: c.id }, wx: pt.wx, wy: pt.wy, truckId: null };
+          }
+        }
+
+        for (let i = 0; i < state.docksIn.length; i++) {
+          const d = state.docksIn[i];
+          const ry = d.rows[0];
+          const rh = d.rows[1] + 1 - ry;
+          const dist = distToRect(0, ry, 4.2, rh);
+          if (dist <= dockPad && dist < bestSlotDist) {
+            bestSlotDist = dist;
+            const pt = clampedWorldPoint(0, ry, 4.2, rh);
+            bestSlot = { selection: { kind: 'DOCK_IN', id: d.id }, wx: pt.wx, wy: pt.wy, truckId: null };
+          }
+        }
+
+        for (let i = 0; i < state.docksOut.length; i++) {
+          const d = state.docksOut[i];
+          const ry = d.rows[0];
+          const rh = d.rows[1] + 1 - ry;
+          const dist = distToRect(27.8, ry, 4.2, rh);
+          if (dist <= dockPad && dist < bestSlotDist) {
+            bestSlotDist = dist;
+            const pt = clampedWorldPoint(27.8, ry, 4.2, rh);
+            bestSlot = { selection: { kind: 'DOCK_OUT', id: d.id }, wx: pt.wx, wy: pt.wy, truckId: null };
+          }
+        }
+
+        for (let i = 0; i < state.bays.length; i++) {
+          const b = state.bays[i];
+          const dist = distToRect(b.x, b.y, b.w, b.h);
+          if (dist <= bayPad && dist < bestSlotDist) {
+            bestSlotDist = dist;
+            const pt = clampedWorldPoint(b.x, b.y, b.w, b.h);
+            bestSlot = { selection: { kind: 'BAY', id: b.id }, wx: pt.wx, wy: pt.wy, truckId: null };
+          }
+        }
+
+        if (bestSlot) return bestSlot;
+      }
+
+      return null;
+    }
+
+    function triggerDoubleTapZoom(sx, sy, w) {
+      const fit = getFitMetrics();
+      const bounds = getZoomBounds();
+
+      if (cam.scale > fit.scale * 1.25) {
+        startCameraAnim(fit.scale, fit.offsetX, fit.offsetY, false, 0.25);
+        return;
+      }
+
+      const desiredScale = Math.max(fit.scale * 2.1, cam.scale * 1.9);
+      const targetScale = Math.max(bounds.minScale, Math.min(bounds.maxScale, desiredScale));
+      const rawOffsetX = sx - w.x * targetScale;
+      const rawOffsetY = sy - w.y * targetScale;
+      const clamped = clampOffsetsForScale(targetScale, rawOffsetX, rawOffsetY);
+      startCameraAnim(targetScale, clamped.offsetX, clamped.offsetY, true, 0.25);
+    }
+
+    function handleCanvasClick(state, sx, sy, pointerType) {
+      const isTouch = pointerType === 'touch';
+      const w = screenToWorld(sx, sy);
+      const hit = hitTestCanvas(state, w, pointerType);
+
+      if (hit) {
+        lastEmptyTap = null;
+        if (hit.selection.kind === 'TRUCK') {
+          state.selectedTruckId = hit.selection.id;
+          state.selectedSlot = null;
+        } else {
+          state.selectedTruckId = null;
+          state.selectedSlot = hit.selection;
+        }
+        spawnTapRipple(hit.wx, hit.wy, 'SELECT', hit.truckId, isTouch);
+        if (isTouch && KION.Audio && typeof KION.Audio.haptic === 'function') {
+          KION.Audio.haptic('light');
+        }
+        if (onSelectCallback) onSelectCallback(hit.selection);
+        return;
+      }
+
+      // Empty floor tap
       state.selectedTruckId = null;
       state.selectedSlot = null;
       if (onSelectCallback) onSelectCallback(null);
+
+      if (isTouch) {
+        const now = performance.now();
+        if (
+          lastEmptyTap &&
+          now - lastEmptyTap.time <= 280 &&
+          Math.hypot(sx - lastEmptyTap.x, sy - lastEmptyTap.y) < 28
+        ) {
+          lastEmptyTap = null;
+          triggerDoubleTapZoom(sx, sy, w);
+          spawnTapRipple(w.x, w.y, 'ZOOM', null, true);
+          if (KION.Audio && typeof KION.Audio.haptic === 'function') {
+            KION.Audio.haptic('light');
+          }
+          return;
+        }
+        lastEmptyTap = { time: now, x: sx, y: sy };
+      } else {
+        lastEmptyTap = null;
+      }
+
+      spawnTapRipple(w.x, w.y, 'FLOOR', null, isTouch);
     }
 
     function drawPallet(x, y, size, cargoType, angle) {
@@ -6636,7 +8550,7 @@ select {
       ctx.restore();
     }
 
-    function drawTruck(truck, T, isSelected) {
+    function drawTruck(truck, T, isSelected, selLineW) {
       const px = truck.x * T;
       const py = truck.y * T;
       const brand = KION.DATA.BRANDS[truck.brand] || KION.DATA.BRANDS.LINDE;
@@ -6644,10 +8558,17 @@ select {
       ctx.save();
       ctx.translate(px, py);
 
-      // Selection ring
+      // Selection ring (screen-consistent crisp stroke even when zoomed out on mobile)
       if (isSelected) {
+        const lw = selLineW || 2;
+        ctx.strokeStyle = 'rgba(12, 16, 21, 0.72)';
+        ctx.lineWidth = lw + 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 21, 0, Math.PI * 2);
+        ctx.stroke();
+
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = lw;
         ctx.beginPath();
         ctx.arc(0, 0, 21, 0, Math.PI * 2);
         ctx.stroke();
@@ -6720,7 +8641,11 @@ select {
         const rearX = truck.shape === 'counterbalance_heavy' ? -15 : -13;
         ctx.fillStyle = brand.color;
         ctx.beginPath();
-        ctx.roundRect(rearX, -w, 22, w * 2, 4);
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(rearX, -w, 22, w * 2, 4);
+        } else {
+          ctx.rect(rearX, -w, 22, w * 2);
+        }
         ctx.fill();
 
         // Dark rear counterweight accent (signature Linde/STILL look)
@@ -6773,30 +8698,122 @@ select {
       }
 
       if (truck.status === 'BROKEN') {
+        const alertScale = cam.scale < 0.6 ? Math.min(1.65, 0.6 / cam.scale) : 1;
+        ctx.save();
+        ctx.translate(0, -21);
+        if (alertScale > 1) ctx.scale(alertScale, alertScale);
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
-        ctx.arc(0, -21, 7, 0, Math.PI * 2);
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('!', 0, -21);
+        ctx.fillText('!', 0, 0);
+        ctx.restore();
       }
 
       ctx.restore();
     }
 
+    function drawTapRipples(state, dt) {
+      if (tapRipples.length === 0) return;
+      const T = KION.DATA.GRID.TILE;
+
+      for (let i = tapRipples.length - 1; i >= 0; i--) {
+        const r = tapRipples[i];
+        r.age += dt;
+        if (r.age >= r.duration) {
+          tapRipples.splice(i, 1);
+          continue;
+        }
+
+        // Track moving forklifts so selection feedback stays locked onto the truck
+        let wx = r.wx;
+        let wy = r.wy;
+        if (r.truckId && state && state.trucks) {
+          for (let t = 0; t < state.trucks.length; t++) {
+            if (state.trucks[t].id === r.truckId) {
+              wx = state.trucks[t].x * T;
+              wy = state.trucks[t].y * T;
+              r.wx = wx;
+              r.wy = wy;
+              break;
+            }
+          }
+        }
+
+        const sx = cam.offsetX + wx * cam.scale;
+        const sy = cam.offsetY + wy * cam.scale;
+        const p = Math.max(0, Math.min(1, r.age / r.duration));
+        const ease = 1 - Math.pow(1 - p, 3);
+        const alpha = (1 - p) * (1 - p);
+
+        ctx.save();
+        if (r.kind === 'SELECT') {
+          const startR = r.isTouch ? 11 : 8;
+          const expandR = r.isTouch ? 20 : 14;
+          const radius = startR + ease * expandR;
+
+          ctx.strokeStyle = 'rgba(236, 242, 248, ' + (alpha * 0.92).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(1.2, 2.2 * (1 - p * 0.4));
+          ctx.beginPath();
+          ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (p < 0.55) {
+            const innerAlpha = (1 - p / 0.55) * 0.58;
+            ctx.strokeStyle = 'rgba(245, 158, 11, ' + innerAlpha.toFixed(3) + ')';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(sx, sy, Math.max(3, startR * 0.55 + ease * 8), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (r.kind === 'ZOOM') {
+          const outerR = 10 + ease * 24;
+          const innerR = 4 + ease * 15;
+          ctx.strokeStyle = 'rgba(236, 242, 248, ' + (alpha * 0.88).toFixed(3) + ')';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, outerR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(16, 185, 129, ' + (alpha * 0.72).toFixed(3) + ')';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(sx, sy, innerR, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const startR = r.isTouch ? 7 : 5;
+          const expandR = r.isTouch ? 15 : 11;
+          const radius = startR + ease * expandR;
+          ctx.strokeStyle = 'rgba(203, 213, 225, ' + (alpha * 0.55).toFixed(3) + ')';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     function render(state, dt) {
       latestState = state;
-      animTime += dt || 0.016;
+      const frameDt = Math.min(0.05, Math.max(0, dt || 0.016));
+      animTime += frameDt;
+      updateCameraAnim(frameDt);
       if (!floorPattern) buildFloorPattern();
+
+      const selLineW = Math.max(2, Math.min(5, 2.2 / cam.scale));
+      const compactView = isCompactViewport();
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#0c1015';
       ctx.fillRect(0, 0, viewW, viewH);
 
+      ctx.save();
       ctx.translate(cam.offsetX, cam.offsetY);
       ctx.scale(cam.scale, cam.scale);
 
@@ -6877,8 +8894,8 @@ select {
           ctx.fillStyle = 'rgba(30, 41, 59, 0.4)';
           ctx.fillRect(bx + 4, by + 4, bw - 8, bh - 8);
           ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(148, 163, 184, 0.42)';
-          ctx.lineWidth = isSelected ? 2 : 1.5;
-          ctx.setLineDash([6, 5]);
+          ctx.lineWidth = isSelected ? selLineW : 1.5;
+          if (!isSelected) ctx.setLineDash([6, 5]);
           ctx.strokeRect(bx + 4, by + 4, bw - 8, bh - 8);
           ctx.restore();
 
@@ -6889,7 +8906,7 @@ select {
           ctx.fillText(bay.id + ' EMPTY', bx + bw * 0.5, by + bh * 0.5 - 8);
           ctx.fillStyle = 'rgba(148, 163, 184, 0.68)';
           ctx.font = '11px sans-serif';
-          ctx.fillText('Click to Build', bx + bw * 0.5, by + bh * 0.5 + 10);
+          ctx.fillText(compactView ? 'Tap to Build' : 'Click to Build', bx + bw * 0.5, by + bh * 0.5 + 10);
           continue;
         }
 
@@ -6962,12 +8979,20 @@ select {
           void filledCount;
         }
 
+        if (isSelected) {
+          ctx.save();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = selLineW;
+          ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+          ctx.restore();
+        }
+
         // Bay Header Tag
         const tagY = bay.rowGroup === 'NORTH' ? by - 11 : by + bh + 10;
         ctx.fillStyle = 'rgba(12, 16, 21, 0.88)';
         ctx.fillRect(bx + 10, tagY - 7, bw - 20, 14);
         ctx.strokeStyle = isSelected ? '#ffffff' : spec.color;
-        ctx.lineWidth = isSelected ? 1.8 : 1;
+        ctx.lineWidth = isSelected ? Math.min(3, selLineW) : 1;
         ctx.strokeRect(bx + 10, tagY - 7, bw - 20, 14);
         ctx.fillStyle = '#e2e8f0';
         ctx.font = 'bold 10px ui-monospace, monospace';
@@ -6992,8 +9017,8 @@ select {
         if (!chg.type) {
           ctx.save();
           ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(148, 163, 184, 0.28)';
-          ctx.lineWidth = isSelected ? 2 : 1.2;
-          ctx.setLineDash([5, 5]);
+          ctx.lineWidth = isSelected ? selLineW : 1.2;
+          if (!isSelected) ctx.setLineDash([5, 5]);
           ctx.strokeRect(cx + 4, cy + 4, cw - 8, ch - 8);
           ctx.restore();
           ctx.fillStyle = 'rgba(148, 163, 184, 0.48)';
@@ -7009,7 +9034,7 @@ select {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
         ctx.fillRect(cx + 2, cy + 2, cw - 4, ch - 4);
         ctx.strokeStyle = isSelected ? '#ffffff' : cSpec.color;
-        ctx.lineWidth = isSelected ? 2 : 1.2;
+        ctx.lineWidth = isSelected ? selLineW : 1.2;
         ctx.strokeRect(cx + 2, cy + 2, cw - 4, ch - 4);
 
         for (let p = 0; p < chg.portCols.length; p++) {
@@ -7078,8 +9103,8 @@ select {
             // Open dock leveler plate
             ctx.fillStyle = '#334155';
             ctx.fillRect(dx + 2, dy + 2, T - 4, dh - 4);
-            ctx.strokeStyle = isInbound ? '#3b82f6' : '#10b981';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = isSelected ? '#ffffff' : (isInbound ? '#3b82f6' : '#10b981');
+            ctx.lineWidth = isSelected ? selLineW : 2;
             ctx.strokeRect(dx + 2, dy + 2, T - 4, dh - 4);
 
             // Hazard stripes
@@ -7097,7 +9122,7 @@ select {
             ctx.fillStyle = '#1e2530';
             ctx.fillRect(dx + 4, dy + 4, T - 8, dh - 8);
             ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(148, 163, 184, 0.35)';
-            ctx.lineWidth = isSelected ? 2 : 1;
+            ctx.lineWidth = isSelected ? selLineW : 1;
             ctx.strokeRect(dx + 4, dy + 4, T - 8, dh - 8);
             ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
             ctx.font = 'bold 9px ui-monospace, monospace';
@@ -7114,25 +9139,33 @@ select {
       // 8. Forklifts & AGVs
       for (let i = 0; i < state.trucks.length; i++) {
         const trk = state.trucks[i];
-        drawTruck(trk, T, state.selectedTruckId === trk.id);
+        drawTruck(trk, T, state.selectedTruckId === trk.id, selLineW);
       }
 
-      // 9. World-space Floating Popups
+      // 9. World-space Floating Popups (boost readability gently when zoomed out on mobile)
+      const popScale = cam.scale < 0.65 ? Math.min(1.85, 0.65 / cam.scale) : 1;
       for (let i = 0; i < state.popups.length; i++) {
         const pop = state.popups[i];
         const alpha = Math.max(0, Math.min(1, pop.life / pop.maxLife));
         ctx.save();
         ctx.globalAlpha = alpha;
+        ctx.translate(pop.x * T, pop.y * T);
+        if (popScale > 1) ctx.scale(popScale, popScale);
         ctx.font = 'bold 12px ui-monospace, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(12, 16, 21, 0.82)';
+        ctx.fillStyle = 'rgba(12, 16, 21, 0.86)';
         const w = ctx.measureText(pop.text).width + 10;
-        ctx.fillRect(pop.x * T - w * 0.5, pop.y * T - 9, w, 18);
+        ctx.fillRect(-w * 0.5, -9, w, 18);
         ctx.fillStyle = pop.color;
-        ctx.fillText(pop.text, pop.x * T, pop.y * T);
+        ctx.fillText(pop.text, 0, 0);
         ctx.restore();
       }
+
+      ctx.restore();
+
+      // 10. Screen-space crisp tap feedback rings
+      drawTapRipples(state, frameDt);
 
       ctx.restore();
     }
@@ -7158,11 +9191,15 @@ select {
   const KION = (window.KION = window.KION || {});
 
   function createTutorialController(opts) {
-    const getState = opts.getState;
-    const getActiveTab = opts.getActiveTab;
-    const onGraduateToChallenge = opts.onGraduateToChallenge;
-    const onExitToMenu = opts.onExitToMenu;
-    const onForceUIUpdate = opts.onForceUIUpdate;
+    const safeOpts = opts || {};
+    const getState = safeOpts.getState;
+    const getActiveTab = safeOpts.getActiveTab;
+    const onGraduateToChallenge = safeOpts.onGraduateToChallenge;
+    const onExitToMenu = safeOpts.onExitToMenu;
+    const onForceUIUpdate = safeOpts.onForceUIUpdate;
+    const getLayoutMode = typeof safeOpts.getLayoutMode === 'function' ? safeOpts.getLayoutMode : null;
+    const setLayoutMode = typeof safeOpts.setLayoutMode === 'function' ? safeOpts.setLayoutMode : null;
+    const closeTransientUI = typeof safeOpts.closeTransientUI === 'function' ? safeOpts.closeTransientUI : null;
 
     const overlay = document.getElementById('tutorial-coach-overlay');
     const maskTop = overlay ? overlay.querySelector('.coach-mask-top') : null;
@@ -7180,7 +9217,10 @@ select {
     const exitBtn = document.getElementById('btn-coach-exit');
 
     let lastStepKey = '';
+    let lastStateRef = null;
     let lastObservedSpotCount = null;
+    let layoutSwitchAttemptKey = '';
+    let layoutResyncRaf = 0;
 
     if (exitBtn) {
       exitBtn.addEventListener('click', function () {
@@ -7189,16 +9229,72 @@ select {
     }
 
     function hideOverlay() {
+      if (layoutResyncRaf && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(layoutResyncRaf);
+        layoutResyncRaf = 0;
+      }
+      layoutSwitchAttemptKey = '';
+      lastStepKey = '';
+      lastStateRef = null;
       if (overlay) {
         overlay.classList.add('hidden');
         overlay.style.display = 'none';
       }
-      lastStepKey = '';
+      if (card) {
+        card.style.maxHeight = '';
+      }
     }
 
     function isMenuVisible() {
       const menu = document.getElementById('start-screen');
       return menu && !menu.classList.contains('hidden');
+    }
+
+    function clamp(val, min, max) {
+      if (max < min) return min;
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function getSafeInsets() {
+      const rootStyle = window.getComputedStyle ? window.getComputedStyle(document.documentElement) : null;
+      function readInset(prop) {
+        if (!rootStyle) return 0;
+        const val = parseFloat(rootStyle.getPropertyValue(prop));
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      }
+      return {
+        top: readInset('--sat'),
+        right: readInset('--sar'),
+        bottom: readInset('--sab'),
+        left: readInset('--sal')
+      };
+    }
+
+    function getTargetRegion(info) {
+      if (info.step === 0 || info.observationMode) {
+        return 'canvas';
+      }
+      const el = info.targetEl;
+      if (el) {
+        if (el.id === 'canvas-viewport') return 'canvas';
+        const canvasStage = document.querySelector('.canvas-stage');
+        if (canvasStage && canvasStage.contains(el)) return 'canvas';
+        const drawerEl = document.querySelector('.drawer');
+        if (drawerEl && drawerEl.contains(el)) return 'drawer';
+        if (el.id === 'drawer-content' || (el.id && el.id.indexOf('tab-') === 0)) return 'drawer';
+      }
+      if (
+        info.step === 1 ||
+        info.step === 2 ||
+        info.step === 3 ||
+        info.step === 5 ||
+        info.step === 6 ||
+        info.step === 7 ||
+        info.step === 8
+      ) {
+        return 'drawer';
+      }
+      return 'other';
     }
 
     function advanceStep(state, nextIdx) {
@@ -7361,56 +9457,190 @@ select {
       el.style.height = Math.max(0, Math.round(height)) + 'px';
     }
 
-    function positionCard(cutRect, vw, vh, observationMode) {
+    function positionCard(cutRect, badgeRect, vw, vh, observationMode, insets) {
       if (!card) return;
-      const cw = Math.min(360, vw - 16);
-      card.style.width = cw + 'px';
-      const ch = card.offsetHeight || 220;
+
+      const isMobile = vw <= 960;
+      const isCompactLandscape = isMobile && vh <= 540 && vw > vh;
+      const isNarrowPortrait = vw <= 420;
+
+      const padX = isNarrowPortrait ? 8 : 10;
+      const padY = vh <= 540 ? 8 : 10;
+      const safeLeft = Math.round(insets.left + padX);
+      const safeRight = Math.round(vw - insets.right - padX);
+      const safeTop = Math.round(insets.top + padY);
+      const safeBottom = Math.round(vh - insets.bottom - padY);
+      const safeW = Math.max(180, safeRight - safeLeft);
+      const safeH = Math.max(120, safeBottom - safeTop);
+
+      let baseCw;
+      if (isNarrowPortrait) {
+        baseCw = Math.min(344, safeW);
+      } else if (isCompactLandscape) {
+        baseCw = Math.min(296, safeW);
+      } else if (isMobile) {
+        baseCw = Math.min(356, safeW);
+      } else {
+        baseCw = Math.min(360, safeW);
+      }
+
+      if (card.style.overflowY !== 'auto') {
+        card.style.overflowY = 'auto';
+      }
+
+      function measureNaturalHeight(w) {
+        const finalW = Math.max(180, Math.min(safeW, Math.round(w)));
+        const widthPx = finalW + 'px';
+        if (card.style.width !== widthPx) {
+          card.style.width = widthPx;
+        }
+        const offH = card.offsetHeight || 0;
+        const cliH = card.clientHeight || 0;
+        const scrH = card.scrollHeight || 0;
+        if (scrH > 0 && cliH > 0) {
+          const borderY = Math.max(0, offH - cliH);
+          return Math.max(offH, scrH + borderY);
+        }
+        return offH || 220;
+      }
+
+      function applyCardBox(x, y, w, maxH) {
+        const finalW = Math.max(180, Math.min(safeW, Math.round(w)));
+        const finalMaxH = Math.max(100, Math.min(safeH, Math.floor(maxH)));
+        const widthPx = finalW + 'px';
+        const maxHPx = finalMaxH + 'px';
+        if (card.style.width !== widthPx) card.style.width = widthPx;
+        if (card.style.maxHeight !== maxHPx) card.style.maxHeight = maxHPx;
+        const actualH = Math.min(measureNaturalHeight(finalW), finalMaxH);
+        const finalX = Math.round(clamp(x, safeLeft, safeRight - finalW)) + 'px';
+        const finalY = Math.round(clamp(y, safeTop, safeBottom - actualH)) + 'px';
+        if (card.style.left !== finalX) card.style.left = finalX;
+        if (card.style.top !== finalY) card.style.top = finalY;
+      }
 
       if (observationMode) {
-        card.style.left = '12px';
-        card.style.top = Math.max(8, (cutRect ? cutRect.top : 56) + 10) + 'px';
+        if (!isMobile) {
+          const x = Math.max(safeLeft, (cutRect ? Math.round(cutRect.left) : 0) + 12);
+          const y = Math.max(safeTop, (cutRect ? Math.round(cutRect.top) : 56) + 10);
+          applyCardBox(x, y, baseCw, safeBottom - y);
+          return;
+        }
+
+        const drawerEl = document.querySelector('.drawer');
+        const drawerRect = drawerEl ? drawerEl.getBoundingClientRect() : null;
+        const drawerVisible = Boolean(drawerRect && drawerRect.width > 0 && drawerRect.height > 0);
+        const isLandscape = vw > vh;
+
+        if (isLandscape) {
+          if (drawerVisible && drawerRect.width >= 180 && drawerRect.left >= (cutRect ? cutRect.right - 24 : vw * 0.4)) {
+            const leftBound = Math.max(safeLeft, Math.ceil(drawerRect.left) + 8);
+            const rightBound = Math.min(safeRight, Math.floor(drawerRect.right) - 8);
+            const topBound = Math.max(safeTop, Math.ceil(drawerRect.top) + 8);
+            const colW = Math.max(180, rightBound - leftBound);
+            const w = Math.min(baseCw, colW);
+            const x = leftBound + Math.round((colW - w) * 0.5);
+            applyCardBox(x, topBound, w, safeBottom - topBound);
+            return;
+          }
+          const topBound = Math.max(safeTop, (cutRect ? Math.ceil(cutRect.top) : 44) + 8);
+          const w = Math.min(baseCw, Math.max(220, Math.floor(safeW * 0.36)));
+          applyCardBox(safeRight - w, topBound, w, Math.min(safeBottom - topBound, Math.max(130, Math.floor(safeH * 0.72))));
+          return;
+        }
+
+        if (drawerVisible && drawerRect.height >= 140 && drawerRect.top >= (cutRect ? cutRect.bottom - 24 : vh * 0.3)) {
+          const topBound = Math.max(safeTop, Math.ceil(drawerRect.top) + 8);
+          const availH = safeBottom - topBound;
+          const x = safeLeft + Math.round((safeW - baseCw) * 0.5);
+          applyCardBox(x, topBound, baseCw, availH);
+          return;
+        }
+
+        const maxBottomH = Math.max(130, Math.min(240, Math.floor(safeH * 0.42)));
+        const obsH = Math.min(measureNaturalHeight(baseCw), maxBottomH);
+        const x = safeLeft + Math.round((safeW - baseCw) * 0.5);
+        applyCardBox(x, safeBottom - obsH, baseCw, maxBottomH);
         return;
       }
+
+      const naturalH = Math.min(measureNaturalHeight(baseCw), safeH);
 
       if (!cutRect) {
-        card.style.left = Math.max(8, Math.round((vw - cw) * 0.5)) + 'px';
-        card.style.top = Math.max(8, Math.round((vh - ch) * 0.5)) + 'px';
+        const cx = safeLeft + Math.round((safeW - baseCw) * 0.5);
+        const cy = safeTop + Math.round((safeH - naturalH) * 0.5);
+        applyCardBox(cx, cy, baseCw, safeH);
         return;
       }
 
-      const margin = 12;
-      const spaceLeft = cutRect.left - margin;
-      const spaceRight = vw - (cutRect.right + margin);
-      const spaceTop = cutRect.top - margin;
-      const spaceBottom = vh - (cutRect.bottom + margin);
+      const avoidRect = badgeRect
+        ? {
+            left: Math.min(cutRect.left, badgeRect.left),
+            top: Math.min(cutRect.top, badgeRect.top),
+            right: Math.max(cutRect.right, badgeRect.right),
+            bottom: Math.max(cutRect.bottom, badgeRect.bottom)
+          }
+        : cutRect;
 
-      let x = 8;
-      let y = 8;
+      const gap = (vh <= 540 || isNarrowPortrait) ? 8 : 12;
+      const spaceLeft = Math.floor(avoidRect.left - gap - safeLeft);
+      const spaceRight = Math.floor(safeRight - (avoidRect.right + gap));
+      const spaceTop = Math.floor(avoidRect.top - gap - safeTop);
+      const spaceBottom = Math.floor(safeBottom - (avoidRect.bottom + gap));
+      const minSideW = isCompactLandscape ? 220 : 260;
 
-      if (spaceLeft >= cw + 8) {
-        x = cutRect.left - cw - margin;
-        y = Math.max(8, Math.min(vh - ch - 8, cutRect.top));
-      } else if (spaceRight >= cw + 8) {
-        x = cutRect.right + margin;
-        y = Math.max(8, Math.min(vh - ch - 8, cutRect.top));
-      } else if (spaceBottom >= ch + 8) {
-        x = Math.max(8, Math.min(vw - cw - 8, cutRect.left));
-        y = cutRect.bottom + margin;
-      } else if (spaceTop >= ch + 8) {
-        x = Math.max(8, Math.min(vw - cw - 8, cutRect.left));
-        y = cutRect.top - ch - margin;
-      } else {
-        // Fallback for compact mobile viewports: pick larger vertical half away from target center
-        x = Math.max(8, Math.round((vw - cw) * 0.5));
-        const targetMidY = (cutRect.top + cutRect.bottom) * 0.5;
-        y = targetMidY > vh * 0.5 ? 8 : Math.max(8, vh - ch - 8);
+      if (spaceLeft >= baseCw && spaceLeft >= spaceRight) {
+        const x = avoidRect.left - baseCw - gap;
+        const y = clamp(cutRect.top, safeTop, safeBottom - naturalH);
+        applyCardBox(x, y, baseCw, safeH);
+        return;
+      }
+      if (spaceRight >= baseCw) {
+        const x = avoidRect.right + gap;
+        const y = clamp(cutRect.top, safeTop, safeBottom - naturalH);
+        applyCardBox(x, y, baseCw, safeH);
+        return;
       }
 
-      x = Math.max(8, Math.min(vw - cw - 8, x));
-      y = Math.max(8, Math.min(vh - ch - 8, y));
-      card.style.left = Math.round(x) + 'px';
-      card.style.top = Math.round(y) + 'px';
+      if (isCompactLandscape && Math.max(spaceLeft, spaceRight) >= minSideW) {
+        const useLeft = spaceLeft >= spaceRight;
+        const sideW = Math.min(baseCw, useLeft ? spaceLeft : spaceRight);
+        const sideH = Math.min(measureNaturalHeight(sideW), safeH);
+        const x = useLeft ? (avoidRect.left - sideW - gap) : (avoidRect.right + gap);
+        const y = clamp(cutRect.top, safeTop, safeBottom - sideH);
+        applyCardBox(x, y, sideW, safeH);
+        return;
+      }
+
+      const centerX = isMobile
+        ? safeLeft + Math.round((safeW - baseCw) * 0.5)
+        : clamp(cutRect.left, safeLeft, safeRight - baseCw);
+      const bestVertSpace = Math.max(spaceTop, spaceBottom);
+      const preferTop = spaceTop >= spaceBottom;
+
+      if (bestVertSpace >= naturalH) {
+        if (preferTop) {
+          applyCardBox(centerX, avoidRect.top - naturalH - gap, baseCw, spaceTop);
+        } else {
+          applyCardBox(centerX, avoidRect.bottom + gap, baseCw, spaceBottom);
+        }
+        return;
+      }
+
+      if (bestVertSpace >= 108) {
+        if (preferTop) {
+          const constrainedH = Math.min(naturalH, spaceTop);
+          applyCardBox(centerX, avoidRect.top - constrainedH - gap, baseCw, spaceTop);
+        } else {
+          applyCardBox(centerX, avoidRect.bottom + gap, baseCw, spaceBottom);
+        }
+        return;
+      }
+
+      const targetMidY = (cutRect.top + cutRect.bottom) * 0.5;
+      const fallbackMaxH = Math.max(120, Math.min(safeH, Math.floor(safeH * 0.48)));
+      const fallbackH = Math.min(naturalH, fallbackMaxH);
+      const fy = targetMidY > vh * 0.5 ? safeTop : (safeBottom - fallbackH);
+      applyCardBox(centerX, fy, baseCw, fallbackMaxH);
     }
 
     function sync(forceScroll) {
@@ -7428,20 +9658,66 @@ select {
         state.speed = 0;
       }
 
+      if (closeTransientUI) {
+        closeTransientUI();
+      }
+
       overlay.classList.remove('hidden');
       overlay.style.display = 'block';
 
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
       const stepKey = info.step + ':' + (getActiveTab ? getActiveTab() : '') + ':' + (info.targetEl ? info.targetEl.id || info.targetEl.className : '') + ':' + (info.observationMode ? 'obs' : 'act');
       const stepChanged = stepKey !== lastStepKey;
+      const stateChanged = state !== lastStateRef;
 
-      if (stepChanged || forceScroll) {
-        lastStepKey = stepKey;
-        if (info.targetEl && typeof info.targetEl.scrollIntoView === 'function') {
-          const drawerBody = document.getElementById('drawer-content');
-          if (drawerBody && drawerBody.contains(info.targetEl)) {
-            info.targetEl.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      let didSwitchLayout = false;
+      if (vw <= 960 && getLayoutMode && setLayoutMode) {
+        const mode = getLayoutMode();
+        const region = getTargetRegion(info);
+        const needsSplit =
+          (region === 'canvas' && mode === 'drawer') ||
+          (region === 'drawer' && mode === 'map');
+        if (needsSplit) {
+          const switchKey = stepKey + ':' + mode;
+          if (layoutSwitchAttemptKey !== switchKey) {
+            layoutSwitchAttemptKey = switchKey;
+            didSwitchLayout = true;
+            setLayoutMode('split');
+            if (!layoutResyncRaf && typeof window.requestAnimationFrame === 'function') {
+              layoutResyncRaf = window.requestAnimationFrame(function () {
+                layoutResyncRaf = 0;
+                sync(true);
+              });
+            }
           }
+        } else {
+          layoutSwitchAttemptKey = '';
         }
+      } else {
+        layoutSwitchAttemptKey = '';
+      }
+
+      const drawerBody = document.getElementById('drawer-content');
+
+      if (stepChanged || forceScroll || didSwitchLayout) {
+        lastStepKey = stepKey;
+        if (stepChanged && card) {
+          card.scrollTop = 0;
+        }
+        if (
+          info.targetEl &&
+          drawerBody &&
+          info.targetEl !== drawerBody &&
+          drawerBody.contains(info.targetEl) &&
+          typeof info.targetEl.scrollIntoView === 'function'
+        ) {
+          info.targetEl.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+        }
+      }
+
+      if (stepChanged || stateChanged) {
+        lastStateRef = state;
         if (actionsEl) {
           actionsEl.innerHTML = '';
           if (info.showNext) {
@@ -7450,7 +9726,8 @@ select {
             nextBtn.className = 'btn btn-primary btn-sm';
             nextBtn.textContent = 'Next Step →';
             nextBtn.addEventListener('click', function () {
-              advanceStep(state, 1);
+              const curState = getState ? getState() : state;
+              if (curState) advanceStep(curState, 1);
             });
             actionsEl.appendChild(nextBtn);
           }
@@ -7471,11 +9748,14 @@ select {
             freeBtn.className = 'btn btn-sm';
             freeBtn.textContent = 'Continue Free Practice';
             freeBtn.addEventListener('click', function () {
+              const curState = getState ? getState() : state;
               if (KION.Sim && typeof KION.Sim.markTutorialCompleted === 'function') {
                 KION.Sim.markTutorialCompleted();
               }
-              state.tutorialGraduated = true;
-              state.speed = 1;
+              if (curState) {
+                curState.tutorialGraduated = true;
+                curState.speed = 1;
+              }
               hideOverlay();
               if (onForceUIUpdate) onForceUIUpdate();
             });
@@ -7493,22 +9773,43 @@ select {
       if (actionEl) actionEl.textContent = info.actionText;
       if (whyEl) whyEl.textContent = info.spec.whyText;
 
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const insets = getSafeInsets();
       let cutRect = null;
 
       if (info.targetEl) {
         const raw = info.targetEl.getBoundingClientRect();
         if (raw.width > 0 && raw.height > 0) {
           const pad = info.step === 0 || info.observationMode ? 0 : 6;
-          cutRect = {
-            left: Math.max(0, raw.left - pad),
-            top: Math.max(0, raw.top - pad),
-            right: Math.min(vw, raw.right + pad),
-            bottom: Math.min(vh, raw.bottom + pad)
-          };
-          cutRect.width = Math.max(0, cutRect.right - cutRect.left);
-          cutRect.height = Math.max(0, cutRect.bottom - cutRect.top);
+          let left = Math.max(0, raw.left - pad);
+          let top = Math.max(0, raw.top - pad);
+          let right = Math.min(vw, raw.right + pad);
+          let bottom = Math.min(vh, raw.bottom + pad);
+
+          if (drawerBody && drawerBody.contains(info.targetEl)) {
+            const dRect = drawerBody.getBoundingClientRect();
+            if (dRect.width > 0 && dRect.height > 0) {
+              left = Math.max(left, Math.max(0, Math.ceil(dRect.left)));
+              top = Math.max(top, Math.max(0, Math.ceil(dRect.top)));
+              right = Math.min(right, Math.min(vw, Math.floor(dRect.right)));
+              bottom = Math.min(bottom, Math.min(vh, Math.floor(dRect.bottom)));
+            } else {
+              left = right;
+              top = bottom;
+            }
+          }
+
+          const width = Math.max(0, right - left);
+          const height = Math.max(0, bottom - top);
+          if (width >= 4 && height >= 4) {
+            cutRect = {
+              left: left,
+              top: top,
+              right: right,
+              bottom: bottom,
+              width: width,
+              height: height
+            };
+          }
         }
       }
 
@@ -7534,20 +9835,45 @@ select {
         }
       }
 
+      let badgeRect = null;
       if (clickBadge) {
         if (cutRect && !info.observationMode && !info.showNext && !info.showGraduate) {
           clickBadge.style.display = 'inline-block';
-          const badgeW = 92;
-          const bx = Math.max(8, Math.min(vw - badgeW - 8, cutRect.left));
-          const by = cutRect.top >= 28 ? cutRect.top - 24 : Math.min(vh - 24, cutRect.bottom + 4);
-          clickBadge.style.left = Math.round(bx) + 'px';
-          clickBadge.style.top = Math.round(by) + 'px';
+          const padX = vw <= 420 ? 8 : 10;
+          const padY = vh <= 540 ? 8 : 10;
+          const safeLeft = Math.round(insets.left + padX);
+          const safeRight = Math.round(vw - insets.right - padX);
+          const safeTop = Math.round(insets.top + padY);
+          const safeBottom = Math.round(vh - insets.bottom - padY);
+          const badgeW = clickBadge.offsetWidth || 92;
+          const badgeH = clickBadge.offsetHeight || 20;
+          const bx = clamp(cutRect.left, safeLeft, safeRight - badgeW);
+          let by;
+          if (cutRect.top - badgeH - 4 >= safeTop) {
+            by = cutRect.top - badgeH - 4;
+          } else if (cutRect.bottom + 4 + badgeH <= safeBottom) {
+            by = cutRect.bottom + 4;
+          } else {
+            by = clamp(cutRect.top + 4, safeTop, safeBottom - badgeH);
+          }
+          const rx = Math.round(bx);
+          const ry = Math.round(by);
+          clickBadge.style.left = rx + 'px';
+          clickBadge.style.top = ry + 'px';
+          badgeRect = {
+            left: rx,
+            top: ry,
+            right: rx + badgeW,
+            bottom: ry + badgeH,
+            width: badgeW,
+            height: badgeH
+          };
         } else {
           clickBadge.style.display = 'none';
         }
       }
 
-      positionCard(cutRect, vw, vh, info.observationMode);
+      positionCard(cutRect, badgeRect, vw, vh, info.observationMode, insets);
     }
 
     return {
@@ -7582,10 +9908,23 @@ select {
     return 'Day ' + day + ' · ' + hh + ':' + mm;
   }
 
+  const TAB_CONTEXT_LABELS = {
+    shop: 'KION Shop',
+    fleet: 'My Trucks',
+    contracts: '3PL & Orders',
+    facility: 'Expand',
+    tech: 'Tech & P&L'
+  };
+
   function createUI(getState, resetGameFn, fitViewFn, zoomFn) {
     let activeTab = 'shop';
     let brandFilter = 'ALL';
     let toastTimer = null;
+    let layoutMode = 'split';
+    let layoutFitRaf = null;
+    let utilityMenuOpen = false;
+    let mobileLegendOpen = false;
+    let lastInspectorKey = '';
 
     const els = {
       cash: document.getElementById('hud-cash'),
@@ -7597,6 +9936,13 @@ select {
       fleet: document.getElementById('hud-fleet'),
       clock: document.getElementById('hud-clock'),
       muteBtn: document.getElementById('btn-mute'),
+      topbarMenuBtn: document.getElementById('btn-topbar-menu'),
+      topbarUtilityPopover: document.getElementById('topbar-utility-popover'),
+      workspace: document.getElementById('workspace') || document.querySelector('.workspace'),
+      expandMapBtn: document.getElementById('btn-expand-map'),
+      legendWrap: document.getElementById('legend-wrap'),
+      legendToggleBtn: document.getElementById('btn-legend-toggle'),
+      drawerSheetContext: document.getElementById('drawer-sheet-context'),
       drawerBody: document.getElementById('drawer-content'),
       tutorialCard: document.getElementById('tutorial-card'),
       tutorialSteps: document.getElementById('tutorial-steps'),
@@ -7619,20 +9965,183 @@ select {
       }, 2600);
     }
 
+    function syncTabControls(tab) {
+      document.querySelectorAll('.tab-btn').forEach(function (btn) {
+        const isActive = btn.getAttribute('data-tab') === tab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      if (els.drawerSheetContext) {
+        els.drawerSheetContext.textContent = TAB_CONTEXT_LABELS[tab] || tab;
+      }
+    }
+
     function setTab(tab) {
       activeTab = tab;
-      document.querySelectorAll('.tab-btn').forEach(function (btn) {
-        btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
-      });
+      syncTabControls(tab);
       renderDrawer();
+    }
+
+    function isUtilityMenuOpen() {
+      return utilityMenuOpen;
+    }
+
+    function closeUtilityMenu() {
+      utilityMenuOpen = false;
+      if (els.topbarUtilityPopover) {
+        els.topbarUtilityPopover.classList.remove('open');
+      }
+      if (els.topbarMenuBtn) {
+        els.topbarMenuBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    function openUtilityMenu() {
+      if (mobileLegendOpen) closeMobileLegend();
+      utilityMenuOpen = true;
+      if (els.topbarUtilityPopover) {
+        els.topbarUtilityPopover.classList.add('open');
+      }
+      if (els.topbarMenuBtn) {
+        els.topbarMenuBtn.setAttribute('aria-expanded', 'true');
+      }
+    }
+
+    function toggleUtilityMenu() {
+      if (utilityMenuOpen) closeUtilityMenu();
+      else openUtilityMenu();
+    }
+
+    function isMobileLegendOpen() {
+      return mobileLegendOpen;
+    }
+
+    function closeMobileLegend() {
+      mobileLegendOpen = false;
+      if (els.legendWrap) {
+        els.legendWrap.classList.remove('open');
+      }
+      if (els.legendToggleBtn) {
+        els.legendToggleBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    function toggleMobileLegend() {
+      if (mobileLegendOpen) {
+        closeMobileLegend();
+      } else {
+        if (utilityMenuOpen) closeUtilityMenu();
+        mobileLegendOpen = true;
+        if (els.legendWrap) {
+          els.legendWrap.classList.add('open');
+        }
+        if (els.legendToggleBtn) {
+          els.legendToggleBtn.setAttribute('aria-expanded', 'true');
+        }
+      }
+    }
+
+    function getLayoutMode() {
+      return layoutMode;
+    }
+
+    function setLayoutMode(mode) {
+      const next = mode === 'map' || mode === 'drawer' ? mode : 'split';
+      const ws = els.workspace || document.getElementById('workspace') || document.querySelector('.workspace');
+      const hadExpectedClass = ws ? ws.classList.contains('mode-' + next) : true;
+      const changed = next !== layoutMode || !hadExpectedClass;
+
+      layoutMode = next;
+      if (ws) {
+        ws.classList.remove('mode-split', 'mode-map', 'mode-drawer', 'map-expanded');
+        ws.classList.add('mode-' + next);
+      }
+
+      document.querySelectorAll('.view-switch-btn').forEach(function (btn) {
+        const isActive = btn.getAttribute('data-layout') === next;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+
+      if (els.expandMapBtn) {
+        const isMap = next === 'map';
+        els.expandMapBtn.textContent = isMap ? 'Show Panel' : 'Expand Map';
+        els.expandMapBtn.setAttribute('aria-pressed', isMap ? 'true' : 'false');
+      }
+
+      if (changed) {
+        window.dispatchEvent(new Event('resize'));
+        if (next !== 'drawer') {
+          if (layoutFitRaf) cancelAnimationFrame(layoutFitRaf);
+          layoutFitRaf = requestAnimationFrame(function () {
+            layoutFitRaf = null;
+            window.dispatchEvent(new Event('resize'));
+            if (fitViewFn) fitViewFn();
+          });
+        }
+      }
+    }
+
+    function resetMobileUI() {
+      closeUtilityMenu();
+      closeMobileLegend();
+      lastInspectorKey = '';
+      setLayoutMode('split');
     }
 
     // Bind static controls once
     document.querySelectorAll('.tab-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         if (KION.Audio) KION.Audio.unlock();
-        setTab(btn.getAttribute('data-tab'));
+        const nextTab = btn.getAttribute('data-tab');
+        if (layoutMode === 'map') {
+          setLayoutMode('split');
+        }
+        setTab(nextTab);
       });
+    });
+
+    document.querySelectorAll('.view-switch-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (KION.Audio) KION.Audio.unlock();
+        const targetLayout = btn.getAttribute('data-layout');
+        if (targetLayout) setLayoutMode(targetLayout);
+      });
+    });
+
+    if (els.topbarMenuBtn) {
+      els.topbarMenuBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (KION.Audio) KION.Audio.unlock();
+        toggleUtilityMenu();
+      });
+    }
+
+    if (els.legendToggleBtn) {
+      els.legendToggleBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleMobileLegend();
+      });
+    }
+
+    document.addEventListener('click', function (e) {
+      if (utilityMenuOpen && els.topbarUtilityPopover && els.topbarMenuBtn) {
+        if (!els.topbarUtilityPopover.contains(e.target) && !els.topbarMenuBtn.contains(e.target)) {
+          closeUtilityMenu();
+        }
+      }
+      if (mobileLegendOpen && els.legendWrap) {
+        if (!els.legendWrap.contains(e.target)) {
+          closeMobileLegend();
+        }
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (utilityMenuOpen) closeUtilityMenu();
+        if (mobileLegendOpen) closeMobileLegend();
+      }
     });
 
     document.querySelectorAll('.speed-btn').forEach(function (btn) {
@@ -7649,7 +10158,10 @@ select {
       els.muteBtn.addEventListener('click', function () {
         if (KION.Audio) {
           const muted = KION.Audio.toggleMute();
-          els.muteBtn.textContent = muted ? 'Sound: OFF' : 'Sound: ON';
+          const label = muted ? 'Sound: OFF' : 'Sound: ON';
+          els.muteBtn.textContent = label;
+          const startMute = document.getElementById('btn-start-mute');
+          if (startMute) startMute.textContent = label;
         }
       });
       if (KION.Audio) {
@@ -7660,6 +10172,7 @@ select {
     const fitBtn = document.getElementById('btn-fit-view');
     if (fitBtn) {
       fitBtn.addEventListener('click', function () {
+        closeUtilityMenu();
         if (fitViewFn) fitViewFn();
       });
     }
@@ -7678,23 +10191,16 @@ select {
       });
     }
 
-    const expandMapBtn = document.getElementById('btn-expand-map');
-    if (expandMapBtn) {
-      expandMapBtn.addEventListener('click', function () {
-        const ws = document.querySelector('.workspace');
-        if (!ws) return;
-        const expanded = ws.classList.toggle('map-expanded');
-        expandMapBtn.textContent = expanded ? 'Split View' : 'Expand Map';
-        window.dispatchEvent(new Event('resize'));
-        if (fitViewFn) {
-          setTimeout(fitViewFn, 40);
-        }
+    if (els.expandMapBtn) {
+      els.expandMapBtn.addEventListener('click', function () {
+        setLayoutMode(layoutMode === 'map' ? 'split' : 'map');
       });
     }
 
     const newGameBtn = document.getElementById('btn-new-game');
     if (newGameBtn) {
       newGameBtn.addEventListener('click', function () {
+        closeUtilityMenu();
         if (resetGameFn) resetGameFn();
       });
     }
@@ -7812,7 +10318,7 @@ select {
           '<p class="card-desc">' + m.summary + '</p>';
 
         const actions = document.createElement('div');
-        actions.className = 'card-actions';
+        actions.className = 'card-actions card-actions-shop';
 
         if (locked) {
           const lockLabel = document.createElement('span');
@@ -7923,7 +10429,7 @@ select {
           '</div>';
 
         const actions = document.createElement('div');
-        actions.className = 'card-actions';
+        actions.className = 'card-actions card-actions-fleet';
 
         const roleSelect = document.createElement('select');
         roleSelect.className = 'role-select';
@@ -8193,7 +10699,7 @@ select {
           '</div>';
 
         const act = document.createElement('div');
-        act.className = 'card-actions';
+        act.className = 'card-actions card-actions-racks';
 
         ['WIDE', 'HIGHBAY', 'VNA'].forEach(function (typeKey) {
           const spec = KION.DATA.RACK_TYPES[typeKey];
@@ -8302,7 +10808,7 @@ select {
             '</div>' +
           '</div>';
         const act = document.createElement('div');
-        act.className = 'card-actions';
+        act.className = 'card-actions card-actions-racks';
 
         ['LEAD', 'LIION'].forEach(function (key) {
           const spec = KION.DATA.CHARGER_TYPES[key];
@@ -8542,12 +11048,12 @@ select {
       let html =
         '<table class="ladder-table">' +
           '<thead><tr>' +
-            '<th>Rank</th>' +
-            '<th>Manager</th>' +
-            '<th>Hub Summary</th>' +
-            '<th class="num">Orders</th>' +
-            '<th class="num">Grade</th>' +
-            '<th class="num">7-Day Profit</th>' +
+            '<th class="col-rank">Rank</th>' +
+            '<th class="col-manager">Manager</th>' +
+            '<th class="col-hub">Hub Summary</th>' +
+            '<th class="col-orders num">Orders</th>' +
+            '<th class="col-grade num">Grade</th>' +
+            '<th class="col-profit num">7-Day Profit</th>' +
           '</tr></thead><tbody>';
 
       rows.forEach(function (r, idx) {
@@ -8556,14 +11062,20 @@ select {
         const gradeKey = String(r.grade || 'C').toLowerCase().replace('+', 'p');
         const isCurrentRun = highlightLatestPlayerId && r.id === highlightLatestPlayerId;
         const isPlayer = Boolean(r.isPlayer || isCurrentRun);
+        const facilityText = r.facility || '';
+        const ordersNum = r.orders || 0;
+        const subText = (facilityText ? facilityText + ' · ' : '') + ordersNum + ' ord';
         html +=
           '<tr class="' + (isPlayer ? 'ladder-row-player' : '') + '">' +
-            '<td><span class="rank-badge' + rankClass + '">#' + rank + '</span></td>' +
-            '<td>' + r.name + (isCurrentRun ? '<span class="player-tag">THIS RUN</span>' : isPlayer ? '<span class="player-tag">YOU</span>' : '') + '</td>' +
-            '<td>' + (r.facility || '') + '</td>' +
-            '<td class="num">' + (r.orders || 0) + '</td>' +
-            '<td class="num"><span class="grade-badge grade-' + gradeKey + '">' + (r.grade || 'C') + '</span></td>' +
-            '<td class="num">' + fmtEuro(r.profit || 0) + '</td>' +
+            '<td class="col-rank"><span class="rank-badge' + rankClass + '">#' + rank + '</span></td>' +
+            '<td class="col-manager">' +
+              '<div class="ladder-manager-name">' + r.name + (isCurrentRun ? '<span class="player-tag">THIS RUN</span>' : isPlayer ? '<span class="player-tag">YOU</span>' : '') + '</div>' +
+              '<div class="ladder-hub-sub">' + subText + '</div>' +
+            '</td>' +
+            '<td class="col-hub">' + facilityText + '</td>' +
+            '<td class="col-orders num">' + ordersNum + '</td>' +
+            '<td class="col-grade num"><span class="grade-badge grade-' + gradeKey + '">' + (r.grade || 'C') + '</span></td>' +
+            '<td class="col-profit num">' + fmtEuro(r.profit || 0) + '</td>' +
           '</tr>';
       });
       html += '</tbody></table>';
@@ -8685,6 +11197,7 @@ select {
     const lbBtn = document.getElementById('btn-leaderboard');
     if (lbBtn) {
       lbBtn.addEventListener('click', function () {
+        closeUtilityMenu();
         openLadderModal(false);
       });
     }
@@ -8739,7 +11252,7 @@ select {
 
           chBanner.innerHTML =
             '<div class="challenge-banner-top">' +
-              '<strong>7-Day Executive Challenge</strong>' +
+              '<strong class="challenge-banner-title">7-Day Executive Challenge</strong>' +
               '<div class="challenge-stat-group">' +
                 '<span>' + timeText + '</span>' +
                 '<span>7-Day Profit: <strong>' + fmtEuro(curProfit) + '</strong></span>' +
@@ -8778,34 +11291,96 @@ select {
         }
       }
 
-      // Canvas Selection Inspector Pill
+      // Canvas Selection Inspector Pill (in-place updates prevent dropped taps on 250ms ticks)
       if (els.inspectorPill) {
-        if (state.selectedTruckId) {
-          const trk = state.trucks.find(function (t) { return t.id === state.selectedTruckId; });
-          if (trk) {
-            els.inspectorPill.style.display = 'flex';
-            els.inspectorPill.innerHTML =
-              '<strong>' + trk.name + '</strong>' +
-              '<span>' + trk.statusLabel + '</span>' +
-              '<span>Batt ' + Math.round(trk.battery) + '%</span>' +
-              '<span>Moved ' + trk.palletsDelivered + ' plt</span>';
-            return;
-          }
-        }
-        if (state.selectedSlot) {
+        const selectedTruck = state.selectedTruckId
+          ? state.trucks.find(function (t) { return t.id === state.selectedTruckId; })
+          : null;
+
+        if (selectedTruck) {
+          const key = 'TRUCK:' + selectedTruck.id;
           els.inspectorPill.style.display = 'flex';
-          els.inspectorPill.innerHTML =
-            '<strong>Selected: ' + state.selectedSlot.id + '</strong>' +
-            '<button class="btn btn-sm btn-primary" id="btn-inspect-open">Configure in Expand Tab</button>';
-          const openBtn = document.getElementById('btn-inspect-open');
-          if (openBtn) {
-            openBtn.addEventListener('click', function () {
-              setTab('facility');
-            });
+          if (lastInspectorKey !== key) {
+            lastInspectorKey = key;
+            els.inspectorPill.innerHTML =
+              '<div class="inspector-info">' +
+                '<strong>' + selectedTruck.name + '</strong>' +
+                '<span data-insp-status>' + selectedTruck.statusLabel + '</span>' +
+                '<span data-insp-batt>Batt ' + Math.round(selectedTruck.battery) + '%</span>' +
+                '<span data-insp-plt>Moved ' + selectedTruck.palletsDelivered + ' plt</span>' +
+              '</div>' +
+              '<div class="inspector-actions">' +
+                '<button class="btn btn-sm btn-primary" id="btn-inspect-fleet" type="button">Open Fleet</button>' +
+                '<button class="inspector-close-btn" id="btn-inspector-close" type="button" aria-label="Dismiss selection">&times;</button>' +
+              '</div>';
+
+            const fleetBtn = document.getElementById('btn-inspect-fleet');
+            if (fleetBtn) {
+              fleetBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (layoutMode === 'map') setLayoutMode('split');
+                setTab('fleet');
+                const card = els.drawerBody && els.drawerBody.querySelector('[data-truck-card="' + selectedTruck.id + '"]');
+                if (card && typeof card.scrollIntoView === 'function') {
+                  card.scrollIntoView({ block: 'nearest' });
+                }
+              });
+            }
+            const closeBtn = document.getElementById('btn-inspector-close');
+            if (closeBtn) {
+              closeBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const st = getState();
+                st.selectedTruckId = null;
+                st.selectedSlot = null;
+                updateOverlays();
+              });
+            }
+          } else {
+            const stEl = els.inspectorPill.querySelector('[data-insp-status]');
+            if (stEl) stEl.textContent = selectedTruck.statusLabel;
+            const battEl = els.inspectorPill.querySelector('[data-insp-batt]');
+            if (battEl) battEl.textContent = 'Batt ' + Math.round(selectedTruck.battery) + '%';
+            const pltEl = els.inspectorPill.querySelector('[data-insp-plt]');
+            if (pltEl) pltEl.textContent = 'Moved ' + selectedTruck.palletsDelivered + ' plt';
           }
-          return;
+        } else if (state.selectedSlot) {
+          const key = 'SLOT:' + state.selectedSlot.id;
+          els.inspectorPill.style.display = 'flex';
+          if (lastInspectorKey !== key) {
+            lastInspectorKey = key;
+            els.inspectorPill.innerHTML =
+              '<div class="inspector-info">' +
+                '<strong>Selected: ' + state.selectedSlot.id + '</strong>' +
+              '</div>' +
+              '<div class="inspector-actions">' +
+                '<button class="btn btn-sm btn-primary" id="btn-inspect-open" type="button">Open Expand</button>' +
+                '<button class="inspector-close-btn" id="btn-inspector-close" type="button" aria-label="Dismiss selection">&times;</button>' +
+              '</div>';
+
+            const openBtn = document.getElementById('btn-inspect-open');
+            if (openBtn) {
+              openBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (layoutMode === 'map') setLayoutMode('split');
+                setTab('facility');
+              });
+            }
+            const closeBtn = document.getElementById('btn-inspector-close');
+            if (closeBtn) {
+              closeBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const st = getState();
+                st.selectedTruckId = null;
+                st.selectedSlot = null;
+                updateOverlays();
+              });
+            }
+          }
+        } else {
+          lastInspectorKey = '';
+          els.inspectorPill.style.display = 'none';
         }
-        els.inspectorPill.style.display = 'none';
       }
 
       // Bankruptcy / Challenge Finish / Tier 5 Modals
@@ -8878,6 +11453,16 @@ select {
       tickUI: tickUI,
       setTab: setTab,
       getActiveTab: function () { return activeTab; },
+      setLayoutMode: setLayoutMode,
+      getLayoutMode: getLayoutMode,
+      isUtilityMenuOpen: isUtilityMenuOpen,
+      openUtilityMenu: openUtilityMenu,
+      closeUtilityMenu: closeUtilityMenu,
+      toggleUtilityMenu: toggleUtilityMenu,
+      isMobileLegendOpen: isMobileLegendOpen,
+      closeMobileLegend: closeMobileLegend,
+      toggleMobileLegend: toggleMobileLegend,
+      resetMobileUI: resetMobileUI,
       showToast: showToast,
       buildLeaderboardTableHTML: buildLeaderboardTableHTML,
       openLadderModal: openLadderModal,
@@ -8886,15 +11471,11 @@ select {
       onCanvasSelect: function (sel) {
         if (sel && sel.kind === 'TRUCK') {
           activeTab = 'fleet';
-          document.querySelectorAll('.tab-btn').forEach(function (btn) {
-            btn.classList.toggle('active', btn.getAttribute('data-tab') === 'fleet');
-          });
+          syncTabControls('fleet');
           renderDrawer();
         } else if (sel && (sel.kind === 'BAY' || sel.kind === 'CHARGER' || sel.kind === 'DOCK_IN' || sel.kind === 'DOCK_OUT')) {
           activeTab = 'facility';
-          document.querySelectorAll('.tab-btn').forEach(function (btn) {
-            btn.classList.toggle('active', btn.getAttribute('data-tab') === 'facility');
-          });
+          syncTabControls('facility');
           renderDrawer();
         }
         updateOverlays();
@@ -9012,9 +11593,11 @@ select {
       if (startScreen) startScreen.classList.add('hidden');
       if (ui) {
         ui.closeModal();
+        ui.resetMobileUI();
         ui.setTab('shop');
         ui.renderAll();
       }
+      syncMuteButtons();
       renderer.resize();
       renderer.fitView();
       if (tutorial) tutorial.sync(true);
@@ -9026,7 +11609,10 @@ select {
       }
       inMenu = true;
       if (tutorial) tutorial.hide();
-      if (ui) ui.closeModal();
+      if (ui) {
+        ui.closeModal();
+        ui.resetMobileUI();
+      }
       renderStartScreen();
       if (startScreen) startScreen.classList.remove('hidden');
     }
@@ -9035,9 +11621,9 @@ select {
       const mode = state && state.gameMode ? state.gameMode : 'CHALLENGE';
       KION.Sim.clearModeState(mode);
       state = KION.Sim.createInitialState(mode);
-      renderer.fitView();
       if (ui) {
         ui.closeModal();
+        ui.resetMobileUI();
         ui.setTab('shop');
         ui.renderAll();
         ui.showToast(
@@ -9046,6 +11632,9 @@ select {
             : 'Started a fresh 7-Day Profit Challenge with €50,000.'
         );
       }
+      syncMuteButtons();
+      renderer.resize();
+      renderer.fitView();
       if (tutorial) tutorial.sync(true);
     }
 
@@ -9061,6 +11650,14 @@ select {
       tutorial = KION.Tutorial.createTutorialController({
         getState: function () { return state; },
         getActiveTab: function () { return ui ? ui.getActiveTab() : 'shop'; },
+        getLayoutMode: function () { return ui ? ui.getLayoutMode() : 'split'; },
+        setLayoutMode: function (mode) { if (ui) ui.setLayoutMode(mode); },
+        closeTransientUI: function () {
+          if (ui) {
+            ui.closeUtilityMenu();
+            ui.closeMobileLegend();
+          }
+        },
         onGraduateToChallenge: function () {
           launchMode('CHALLENGE', false);
         },
@@ -9106,6 +11703,7 @@ select {
     }
     if (menuBtn) {
       menuBtn.addEventListener('click', function () {
+        if (ui) ui.closeUtilityMenu();
         returnToStartScreen();
       });
     }
@@ -9122,29 +11720,90 @@ select {
       const modal = document.getElementById('game-modal');
       if (modal && !modal.classList.contains('hidden')) {
         if (state && !state.bankrupt && !(state.gameMode === 'CHALLENGE' && state.challengeCompleted && !state.endlessMode)) {
-          ui.closeModal();
+          if (ui) ui.closeModal();
           return true;
         }
         return false;
       }
+      if (ui && ui.isUtilityMenuOpen()) {
+        ui.closeUtilityMenu();
+        return true;
+      }
+      if (ui && ui.isMobileLegendOpen()) {
+        ui.closeMobileLegend();
+        return true;
+      }
       if (state.selectedTruckId || state.selectedSlot) {
         state.selectedTruckId = null;
         state.selectedSlot = null;
-        ui.tickUI();
+        if (ui) ui.tickUI();
         return true;
       }
-      const ws = document.querySelector('.workspace');
-      if (ws && ws.classList.contains('map-expanded')) {
-        ws.classList.remove('map-expanded');
-        const expandBtn = document.getElementById('btn-expand-map');
-        if (expandBtn) expandBtn.textContent = 'Expand Map';
-        renderer.resize();
-        renderer.fitView();
+      if (ui && ui.getLayoutMode() !== 'split') {
+        ui.setLayoutMode('split');
         return true;
       }
       returnToStartScreen();
       return true;
     };
+
+    KION.handleAppleBack = KION.handleAndroidBack;
+
+    // iOS Safari Add-to-Home-Screen tip (hidden outside mobile Safari or when installed/native)
+    const appleInstallBanner = document.getElementById('apple-install-banner');
+    const dismissAppleBtn = document.getElementById('btn-dismiss-apple-install');
+    if (appleInstallBanner) {
+      const ua = navigator.userAgent || '';
+      const isIOSDevice =
+        /iPad|iPhone|iPod/.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isStandalone =
+        Boolean(window.navigator.standalone) ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      const isNativeShell = Boolean(window.AppleHost || window.AndroidHost);
+      let dismissed = false;
+      try {
+        dismissed = localStorage.getItem('kion_ios_install_dismissed') === '1';
+      } catch (_) {}
+
+      if (isIOSDevice && !isStandalone && !isNativeShell && !dismissed) {
+        appleInstallBanner.classList.remove('hidden');
+      }
+      if (dismissAppleBtn) {
+        dismissAppleBtn.addEventListener('click', function () {
+          appleInstallBanner.classList.add('hidden');
+          try {
+            localStorage.setItem('kion_ios_install_dismissed', '1');
+          } catch (_) {}
+        });
+      }
+    }
+
+    // Prevent Safari page-level pinch zoom outside inputs so canvas pinch-zoom owns gestures
+    ['gesturestart', 'gesturechange'].forEach(function (evName) {
+      document.addEventListener(evName, function (e) {
+        e.preventDefault();
+      }, { passive: false });
+    });
+
+    // Reliable iOS Safari AudioContext unlock on first touch
+    function unlockAudioOnce() {
+      if (KION.Audio) KION.Audio.unlock();
+      window.removeEventListener('touchstart', unlockAudioOnce, true);
+      window.removeEventListener('touchend', unlockAudioOnce, true);
+    }
+    window.addEventListener('touchstart', unlockAudioOnce, { capture: true, passive: true });
+    window.addEventListener('touchend', unlockAudioOnce, { capture: true, passive: true });
+
+    // Offline Service Worker for Apple PWA & web browser installs (skipped inside native WebViews)
+    if (
+      'serviceWorker' in navigator &&
+      !window.AppleHost &&
+      !window.AndroidHost &&
+      (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+    ) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
 
     const stageEl = canvas.parentElement;
     if (window.ResizeObserver) {
@@ -9164,9 +11823,16 @@ select {
     ui.renderAll();
     renderStartScreen();
 
-    window.addEventListener('beforeunload', function () {
+    function flushBeforeHide() {
       if (!inMenu && state) {
         KION.Sim.saveModeState(state);
+      }
+    }
+    window.addEventListener('beforeunload', flushBeforeHide);
+    window.addEventListener('pagehide', flushBeforeHide);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        flushBeforeHide();
       }
     });
 

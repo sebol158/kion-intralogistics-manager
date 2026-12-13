@@ -101,9 +101,11 @@
       if (startScreen) startScreen.classList.add('hidden');
       if (ui) {
         ui.closeModal();
+        ui.resetMobileUI();
         ui.setTab('shop');
         ui.renderAll();
       }
+      syncMuteButtons();
       renderer.resize();
       renderer.fitView();
       if (tutorial) tutorial.sync(true);
@@ -115,7 +117,10 @@
       }
       inMenu = true;
       if (tutorial) tutorial.hide();
-      if (ui) ui.closeModal();
+      if (ui) {
+        ui.closeModal();
+        ui.resetMobileUI();
+      }
       renderStartScreen();
       if (startScreen) startScreen.classList.remove('hidden');
     }
@@ -124,9 +129,9 @@
       const mode = state && state.gameMode ? state.gameMode : 'CHALLENGE';
       KION.Sim.clearModeState(mode);
       state = KION.Sim.createInitialState(mode);
-      renderer.fitView();
       if (ui) {
         ui.closeModal();
+        ui.resetMobileUI();
         ui.setTab('shop');
         ui.renderAll();
         ui.showToast(
@@ -135,6 +140,9 @@
             : 'Started a fresh 7-Day Profit Challenge with €50,000.'
         );
       }
+      syncMuteButtons();
+      renderer.resize();
+      renderer.fitView();
       if (tutorial) tutorial.sync(true);
     }
 
@@ -150,6 +158,14 @@
       tutorial = KION.Tutorial.createTutorialController({
         getState: function () { return state; },
         getActiveTab: function () { return ui ? ui.getActiveTab() : 'shop'; },
+        getLayoutMode: function () { return ui ? ui.getLayoutMode() : 'split'; },
+        setLayoutMode: function (mode) { if (ui) ui.setLayoutMode(mode); },
+        closeTransientUI: function () {
+          if (ui) {
+            ui.closeUtilityMenu();
+            ui.closeMobileLegend();
+          }
+        },
         onGraduateToChallenge: function () {
           launchMode('CHALLENGE', false);
         },
@@ -195,6 +211,7 @@
     }
     if (menuBtn) {
       menuBtn.addEventListener('click', function () {
+        if (ui) ui.closeUtilityMenu();
         returnToStartScreen();
       });
     }
@@ -211,29 +228,90 @@
       const modal = document.getElementById('game-modal');
       if (modal && !modal.classList.contains('hidden')) {
         if (state && !state.bankrupt && !(state.gameMode === 'CHALLENGE' && state.challengeCompleted && !state.endlessMode)) {
-          ui.closeModal();
+          if (ui) ui.closeModal();
           return true;
         }
         return false;
       }
+      if (ui && ui.isUtilityMenuOpen()) {
+        ui.closeUtilityMenu();
+        return true;
+      }
+      if (ui && ui.isMobileLegendOpen()) {
+        ui.closeMobileLegend();
+        return true;
+      }
       if (state.selectedTruckId || state.selectedSlot) {
         state.selectedTruckId = null;
         state.selectedSlot = null;
-        ui.tickUI();
+        if (ui) ui.tickUI();
         return true;
       }
-      const ws = document.querySelector('.workspace');
-      if (ws && ws.classList.contains('map-expanded')) {
-        ws.classList.remove('map-expanded');
-        const expandBtn = document.getElementById('btn-expand-map');
-        if (expandBtn) expandBtn.textContent = 'Expand Map';
-        renderer.resize();
-        renderer.fitView();
+      if (ui && ui.getLayoutMode() !== 'split') {
+        ui.setLayoutMode('split');
         return true;
       }
       returnToStartScreen();
       return true;
     };
+
+    KION.handleAppleBack = KION.handleAndroidBack;
+
+    // iOS Safari Add-to-Home-Screen tip (hidden outside mobile Safari or when installed/native)
+    const appleInstallBanner = document.getElementById('apple-install-banner');
+    const dismissAppleBtn = document.getElementById('btn-dismiss-apple-install');
+    if (appleInstallBanner) {
+      const ua = navigator.userAgent || '';
+      const isIOSDevice =
+        /iPad|iPhone|iPod/.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isStandalone =
+        Boolean(window.navigator.standalone) ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      const isNativeShell = Boolean(window.AppleHost || window.AndroidHost);
+      let dismissed = false;
+      try {
+        dismissed = localStorage.getItem('kion_ios_install_dismissed') === '1';
+      } catch (_) {}
+
+      if (isIOSDevice && !isStandalone && !isNativeShell && !dismissed) {
+        appleInstallBanner.classList.remove('hidden');
+      }
+      if (dismissAppleBtn) {
+        dismissAppleBtn.addEventListener('click', function () {
+          appleInstallBanner.classList.add('hidden');
+          try {
+            localStorage.setItem('kion_ios_install_dismissed', '1');
+          } catch (_) {}
+        });
+      }
+    }
+
+    // Prevent Safari page-level pinch zoom outside inputs so canvas pinch-zoom owns gestures
+    ['gesturestart', 'gesturechange'].forEach(function (evName) {
+      document.addEventListener(evName, function (e) {
+        e.preventDefault();
+      }, { passive: false });
+    });
+
+    // Reliable iOS Safari AudioContext unlock on first touch
+    function unlockAudioOnce() {
+      if (KION.Audio) KION.Audio.unlock();
+      window.removeEventListener('touchstart', unlockAudioOnce, true);
+      window.removeEventListener('touchend', unlockAudioOnce, true);
+    }
+    window.addEventListener('touchstart', unlockAudioOnce, { capture: true, passive: true });
+    window.addEventListener('touchend', unlockAudioOnce, { capture: true, passive: true });
+
+    // Offline Service Worker for Apple PWA & web browser installs (skipped inside native WebViews)
+    if (
+      'serviceWorker' in navigator &&
+      !window.AppleHost &&
+      !window.AndroidHost &&
+      (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+    ) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
 
     const stageEl = canvas.parentElement;
     if (window.ResizeObserver) {
@@ -253,9 +331,16 @@
     ui.renderAll();
     renderStartScreen();
 
-    window.addEventListener('beforeunload', function () {
+    function flushBeforeHide() {
       if (!inMenu && state) {
         KION.Sim.saveModeState(state);
+      }
+    }
+    window.addEventListener('beforeunload', flushBeforeHide);
+    window.addEventListener('pagehide', flushBeforeHide);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') {
+        flushBeforeHide();
       }
     });
 

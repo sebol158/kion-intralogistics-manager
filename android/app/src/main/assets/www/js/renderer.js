@@ -8,6 +8,7 @@
     let dpr = Math.min(2, window.devicePixelRatio || 1);
     let viewW = 900;
     let viewH = 600;
+    let hasSized = false;
 
     // Camera state: screenX = offsetX + worldX * scale
     const cam = {
@@ -20,6 +21,9 @@
     let dragState = null;
     let floorPattern = null;
     let animTime = 0;
+    let camAnim = null;
+    let lastEmptyTap = null;
+    const tapRipples = [];
 
     function buildFloorPattern() {
       const off = document.createElement('canvas');
@@ -47,32 +51,196 @@
       floorPattern = ctx.createPattern(off, 'repeat');
     }
 
-    function fitView() {
+    function isCompactViewport() {
+      return viewW <= 768 || viewH <= 420;
+    }
+
+    function getFitPadding() {
+      if (isCompactViewport()) {
+        return { padX: 6, padTop: 6, padBottom: 12 };
+      }
+      return { padX: 16, padTop: 14, padBottom: 46 };
+    }
+
+    function getFitMetrics() {
       const worldW = KION.DATA.GRID.WIDTH;
       const worldH = KION.DATA.GRID.HEIGHT;
-      const padTop = 14;
-      const padBottom = 46;
-      const padX = 16;
-      const sx = (viewW - padX * 2) / worldW;
-      const sy = (viewH - padTop - padBottom) / worldH;
-      cam.scale = Math.max(0.35, Math.min(2.2, Math.min(sx, sy)));
-      cam.offsetX = (viewW - worldW * cam.scale) * 0.5;
-      cam.offsetY = padTop + (viewH - padTop - padBottom - worldH * cam.scale) * 0.5;
+      const pad = getFitPadding();
+      const availW = Math.max(40, viewW - pad.padX * 2);
+      const availH = Math.max(40, viewH - pad.padTop - pad.padBottom);
+      const sx = availW / worldW;
+      const sy = availH / worldH;
+      const scale = Math.max(0.18, Math.min(2.2, Math.min(sx, sy)));
+      const offsetX = (viewW - worldW * scale) * 0.5;
+      const offsetY = pad.padTop + (viewH - pad.padTop - pad.padBottom - worldH * scale) * 0.5;
+      return {
+        scale: scale,
+        offsetX: offsetX,
+        offsetY: offsetY,
+        padX: pad.padX,
+        padTop: pad.padTop,
+        padBottom: pad.padBottom
+      };
+    }
+
+    function getZoomBounds() {
+      const fit = getFitMetrics();
+      const minScale = Math.max(0.16, Math.min(0.38, fit.scale * 0.9));
+      const maxScale = Math.max(2.5, Math.min(3.2, fit.scale * 3.2));
+      return { minScale: minScale, maxScale: maxScale, fitScale: fit.scale };
+    }
+
+    function clampOffsetsForScale(scale, offsetX, offsetY) {
+      const worldW = KION.DATA.GRID.WIDTH;
+      const worldH = KION.DATA.GRID.HEIGHT;
+      const scaledW = worldW * scale;
+      const scaledH = worldH * scale;
+      const pad = getFitPadding();
+
+      // Symmetric extra slack over fit padding keeps fitView centered inside the clamp interval
+      // while letting zoomed-in users inspect corners clearly past edge overlays/FABs
+      const extraX = Math.min(viewW * 0.14, 48);
+      const extraY = Math.min(viewH * 0.14, 44);
+      const slackX = pad.padX + extraX;
+      const slackTop = pad.padTop + extraY;
+      const slackBottom = pad.padBottom + extraY;
+
+      const xA = slackX;
+      const xB = viewW - slackX - scaledW;
+      const loX = Math.min(xA, xB);
+      const hiX = Math.max(xA, xB);
+
+      const yA = slackTop;
+      const yB = viewH - slackBottom - scaledH;
+      const loY = Math.min(yA, yB);
+      const hiY = Math.max(yA, yB);
+
+      return {
+        offsetX: Math.max(loX, Math.min(hiX, offsetX)),
+        offsetY: Math.max(loY, Math.min(hiY, offsetY))
+      };
+    }
+
+    function clampCamera() {
+      const bounds = getZoomBounds();
+      cam.scale = Math.max(bounds.minScale, Math.min(bounds.maxScale, cam.scale));
+      const clamped = clampOffsetsForScale(cam.scale, cam.offsetX, cam.offsetY);
+      cam.offsetX = clamped.offsetX;
+      cam.offsetY = clamped.offsetY;
+    }
+
+    function startCameraAnim(targetScale, targetOffsetX, targetOffsetY, targetUserAdjusted, duration) {
+      camAnim = {
+        startScale: cam.scale,
+        startOffsetX: cam.offsetX,
+        startOffsetY: cam.offsetY,
+        targetScale: targetScale,
+        targetOffsetX: targetOffsetX,
+        targetOffsetY: targetOffsetY,
+        targetUserAdjusted: Boolean(targetUserAdjusted),
+        elapsed: 0,
+        duration: duration || 0.25
+      };
+    }
+
+    function updateCameraAnim(dt) {
+      if (!camAnim) return;
+      camAnim.elapsed += dt;
+      const t = Math.min(1, camAnim.elapsed / camAnim.duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      cam.scale = camAnim.startScale + (camAnim.targetScale - camAnim.startScale) * ease;
+      cam.offsetX = camAnim.startOffsetX + (camAnim.targetOffsetX - camAnim.startOffsetX) * ease;
+      cam.offsetY = camAnim.startOffsetY + (camAnim.targetOffsetY - camAnim.startOffsetY) * ease;
+      if (t >= 1) {
+        cam.scale = camAnim.targetScale;
+        cam.offsetX = camAnim.targetOffsetX;
+        cam.offsetY = camAnim.targetOffsetY;
+        cam.userAdjusted = camAnim.targetUserAdjusted;
+        camAnim = null;
+      }
+      clampCamera();
+    }
+
+    function spawnTapRipple(wx, wy, kind, truckId, isTouch) {
+      tapRipples.push({
+        wx: wx,
+        wy: wy,
+        kind: kind || 'FLOOR',
+        truckId: truckId || null,
+        isTouch: Boolean(isTouch),
+        age: 0,
+        duration: 0.35
+      });
+      if (tapRipples.length > 6) {
+        tapRipples.shift();
+      }
+    }
+
+    function fitView() {
+      camAnim = null;
+      lastEmptyTap = null;
+      const fit = getFitMetrics();
+      cam.scale = fit.scale;
+      cam.offsetX = fit.offsetX;
+      cam.offsetY = fit.offsetY;
       cam.userAdjusted = false;
     }
 
     function resize() {
+      if (!canvas.parentElement) return;
       const rect = canvas.parentElement.getBoundingClientRect();
-      viewW = Math.max(200, Math.floor(rect.width));
-      viewH = Math.max(200, Math.floor(rect.height));
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.floor(viewW * dpr);
-      canvas.height = Math.floor(viewH * dpr);
+      if (rect.width < 2 || rect.height < 2) return;
+
+      const nextW = Math.floor(rect.width);
+      const nextH = Math.floor(rect.height);
+      const nextDpr = Math.min(2, window.devicePixelRatio || 1);
+
+      if (hasSized && nextW === viewW && nextH === viewH && nextDpr === dpr) {
+        if (!camAnim) clampCamera();
+        return;
+      }
+
+      const prevW = viewW;
+      const prevH = viewH;
+      const prevFit = getFitMetrics();
+      const hadSized = hasSized;
+      const centerWorld = screenToWorld(prevW * 0.5, prevH * 0.5);
+
+      viewW = nextW;
+      viewH = nextH;
+      dpr = nextDpr;
+      hasSized = true;
+
+      const targetCanvasW = Math.max(1, Math.round(viewW * dpr));
+      const targetCanvasH = Math.max(1, Math.round(viewH * dpr));
+      if (canvas.width !== targetCanvasW) canvas.width = targetCanvasW;
+      if (canvas.height !== targetCanvasH) canvas.height = targetCanvasH;
       canvas.style.width = viewW + 'px';
       canvas.style.height = viewH + 'px';
-      if (!cam.userAdjusted) {
+
+      if (!hadSized || !cam.userAdjusted) {
         fitView();
+        return;
       }
+
+      camAnim = null;
+      lastEmptyTap = null;
+
+      const orientationFlipped =
+        (prevW > prevH) !== (viewW > viewH) &&
+        Math.abs(prevW - viewW) > 50 &&
+        Math.abs(prevH - viewH) > 50;
+
+      if (orientationFlipped && cam.scale <= prevFit.scale * 1.18) {
+        fitView();
+        return;
+      }
+
+      const bounds = getZoomBounds();
+      cam.scale = Math.max(bounds.minScale, Math.min(bounds.maxScale, cam.scale));
+      cam.offsetX = viewW * 0.5 - centerWorld.x * cam.scale;
+      cam.offsetY = viewH * 0.5 - centerWorld.y * cam.scale;
+      clampCamera();
     }
 
     function screenToWorld(sx, sy) {
@@ -82,7 +250,7 @@
       };
     }
 
-    // Pointer interaction: pan, pinch-zoom, wheel zoom, and hit-test
+    // Pointer interaction: pan, pinch-zoom, wheel zoom, double-tap, and hit-test
     let latestState = null;
     const activePointers = new Map();
     let pinchState = null;
@@ -96,26 +264,44 @@
     }
 
     function zoomAt(factor, sx, sy) {
+      camAnim = null;
       const before = screenToWorld(sx, sy);
-      const nextScale = Math.max(0.38, Math.min(2.5, cam.scale * factor));
+      const bounds = getZoomBounds();
+      const nextScale = Math.max(bounds.minScale, Math.min(bounds.maxScale, cam.scale * factor));
       cam.scale = nextScale;
       cam.offsetX = sx - before.x * cam.scale;
       cam.offsetY = sy - before.y * cam.scale;
       cam.userAdjusted = true;
+      clampCamera();
     }
 
     function zoomBy(factor) {
+      lastEmptyTap = null;
       zoomAt(factor, viewW * 0.5, viewH * 0.5);
     }
 
     canvas.addEventListener('pointerdown', function (e) {
+      const pType = e.pointerType || 'mouse';
+      if (pType === 'mouse' && e.button !== 0) return;
       if (KION.Audio) KION.Audio.unlock();
+      camAnim = null;
+
+      // Clear any stale mouse pointer if a previous mouseup was lost
+      if (pType === 'mouse' && activePointers.size > 0) {
+        activePointers.forEach(function (val, key) {
+          if (val.pointerType === 'mouse' && key !== e.pointerId) {
+            activePointers.delete(key);
+          }
+        });
+      }
+
       const pos = getPointerPos(e);
-      activePointers.set(e.pointerId, pos);
+      activePointers.set(e.pointerId, { x: pos.x, y: pos.y, pointerType: pType });
 
       if (activePointers.size === 1) {
         dragState = {
           id: e.pointerId,
+          pointerType: pType,
           startX: pos.x,
           startY: pos.y,
           lastX: pos.x,
@@ -130,6 +316,7 @@
           midX: (pts[0].x + pts[1].x) * 0.5,
           midY: (pts[0].y + pts[1].y) * 0.5
         };
+        lastEmptyTap = null;
         if (dragState) dragState.moved = true;
       }
 
@@ -140,8 +327,13 @@
 
     canvas.addEventListener('pointermove', function (e) {
       if (!activePointers.has(e.pointerId)) return;
+      const existing = activePointers.get(e.pointerId);
       const pos = getPointerPos(e);
-      activePointers.set(e.pointerId, pos);
+      activePointers.set(e.pointerId, {
+        x: pos.x,
+        y: pos.y,
+        pointerType: e.pointerType || existing.pointerType || 'mouse'
+      });
 
       if (activePointers.size >= 2 && pinchState) {
         const pts = Array.from(activePointers.values());
@@ -149,9 +341,15 @@
         const newMidX = (pts[0].x + pts[1].x) * 0.5;
         const newMidY = (pts[0].y + pts[1].y) * 0.5;
         const ratio = newDist / pinchState.dist;
-        zoomAt(ratio, newMidX, newMidY);
-        cam.offsetX += newMidX - pinchState.midX;
-        cam.offsetY += newMidY - pinchState.midY;
+
+        const worldMid = screenToWorld(pinchState.midX, pinchState.midY);
+        const bounds = getZoomBounds();
+        cam.scale = Math.max(bounds.minScale, Math.min(bounds.maxScale, cam.scale * ratio));
+        cam.offsetX = newMidX - worldMid.x * cam.scale;
+        cam.offsetY = newMidY - worldMid.y * cam.scale;
+        cam.userAdjusted = true;
+        clampCamera();
+
         pinchState.dist = newDist;
         pinchState.midX = newMidX;
         pinchState.midY = newMidY;
@@ -161,13 +359,16 @@
       if (!dragState || dragState.id !== e.pointerId) return;
       const dx = pos.x - dragState.lastX;
       const dy = pos.y - dragState.lastY;
-      if (Math.hypot(pos.x - dragState.startX, pos.y - dragState.startY) > 6) {
+      const moveThreshold = dragState.pointerType === 'touch' ? 10 : 6;
+      if (Math.hypot(pos.x - dragState.startX, pos.y - dragState.startY) > moveThreshold) {
         dragState.moved = true;
+        lastEmptyTap = null;
       }
       if (dragState.moved) {
         cam.offsetX += dx;
         cam.offsetY += dy;
         cam.userAdjusted = true;
+        clampCamera();
       }
       dragState.lastX = pos.x;
       dragState.lastY = pos.y;
@@ -175,6 +376,7 @@
 
     function onPointerEnd(e) {
       const pos = getPointerPos(e);
+      const ended = activePointers.get(e.pointerId);
       activePointers.delete(e.pointerId);
 
       if (activePointers.size === 1) {
@@ -182,6 +384,7 @@
         pinchState = null;
         dragState = {
           id: entry[0],
+          pointerType: entry[1].pointerType || 'touch',
           startX: entry[1].x,
           startY: entry[1].y,
           lastX: entry[1].x,
@@ -193,10 +396,15 @@
 
       if (activePointers.size === 0) {
         const wasClick = e.type === 'pointerup' && dragState && !dragState.moved;
+        const pointerType =
+          e.pointerType ||
+          (dragState && dragState.pointerType) ||
+          (ended && ended.pointerType) ||
+          'mouse';
         dragState = null;
         pinchState = null;
         if (wasClick && latestState) {
-          handleCanvasClick(latestState, pos.x, pos.y);
+          handleCanvasClick(latestState, pos.x, pos.y, pointerType);
         }
       }
     }
@@ -206,20 +414,33 @@
 
     canvas.addEventListener('wheel', function (e) {
       e.preventDefault();
+      lastEmptyTap = null;
       const pos = getPointerPos(e);
       const factor = e.deltaY < 0 ? 1.12 : 0.89;
       zoomAt(factor, pos.x, pos.y);
     }, { passive: false });
 
-    function handleCanvasClick(state, sx, sy) {
-      const w = screenToWorld(sx, sy);
+    function hitTestCanvas(state, w, pointerType) {
       const T = KION.DATA.GRID.TILE;
       const gx = w.x / T;
       const gy = w.y / T;
+      const isTouch = pointerType === 'touch';
+      const tilePx = Math.max(4, T * cam.scale);
 
-      // 1. Check forklifts first
+      // Compute screen-pixel-consistent touch target radii converted into world tiles
+      const truckDirectRadius = isTouch
+        ? Math.min(1.65, Math.max(0.72, 24 / tilePx))
+        : 0.72;
+      const truckLooseRadius = isTouch
+        ? Math.min(2.35, Math.max(0.72, 28 / tilePx))
+        : 0.72;
+
+      // 1. Check forklifts first (direct priority even over bays/chargers)
       let hitTruck = null;
-      let bestDist = 0.72;
+      let bestDist = truckDirectRadius;
+      let looseTruck = null;
+      let bestLooseDist = truckLooseRadius;
+
       for (let i = 0; i < state.trucks.length; i++) {
         const trk = state.trucks[i];
         const d = Math.hypot(trk.x - gx, trk.y - gy);
@@ -227,59 +448,217 @@
           bestDist = d;
           hitTruck = trk;
         }
-      }
-      if (hitTruck) {
-        state.selectedTruckId = hitTruck.id;
-        state.selectedSlot = null;
-        if (onSelectCallback) onSelectCallback({ kind: 'TRUCK', id: hitTruck.id });
-        return;
+        if (isTouch && d < bestLooseDist) {
+          bestLooseDist = d;
+          looseTruck = trk;
+        }
       }
 
-      // 2. Check Rack Bays
+      if (hitTruck) {
+        return {
+          selection: { kind: 'TRUCK', id: hitTruck.id },
+          wx: hitTruck.x * T,
+          wy: hitTruck.y * T,
+          truckId: hitTruck.id
+        };
+      }
+
+      function distToRect(rx, ry, rw, rh) {
+        const dx = Math.max(rx - gx, 0, gx - (rx + rw));
+        const dy = Math.max(ry - gy, 0, gy - (ry + rh));
+        return Math.hypot(dx, dy);
+      }
+
+      function clampedWorldPoint(rx, ry, rw, rh) {
+        const insetX = Math.min(rw * 0.25, 0.35);
+        const insetY = Math.min(rh * 0.25, 0.35);
+        const cx = Math.max(rx + insetX, Math.min(rx + rw - insetX, gx));
+        const cy = Math.max(ry + insetY, Math.min(ry + rh - insetY, gy));
+        return { wx: cx * T, wy: cy * T };
+      }
+
+      // 2. Check exact interior hits for Rack Bays, Charger Bays, and Docks
       for (let i = 0; i < state.bays.length; i++) {
         const b = state.bays[i];
         if (gx >= b.x && gx <= b.x + b.w && gy >= b.y && gy <= b.y + b.h) {
-          state.selectedTruckId = null;
-          state.selectedSlot = { kind: 'BAY', id: b.id };
-          if (onSelectCallback) onSelectCallback({ kind: 'BAY', id: b.id });
-          return;
+          return {
+            selection: { kind: 'BAY', id: b.id },
+            wx: w.x,
+            wy: w.y,
+            truckId: null
+          };
         }
       }
 
-      // 3. Check Charger Bays
       for (let i = 0; i < state.chargers.length; i++) {
         const c = state.chargers[i];
         if (gx >= c.x && gx <= c.x + c.w && gy >= c.y && gy <= c.y + c.h) {
-          state.selectedTruckId = null;
-          state.selectedSlot = { kind: 'CHARGER', id: c.id };
-          if (onSelectCallback) onSelectCallback({ kind: 'CHARGER', id: c.id });
-          return;
+          return {
+            selection: { kind: 'CHARGER', id: c.id },
+            wx: w.x,
+            wy: w.y,
+            truckId: null
+          };
         }
       }
 
-      // 4. Check Docks In/Out
       for (let i = 0; i < state.docksIn.length; i++) {
         const d = state.docksIn[i];
         if (gx >= 0 && gx <= 4.2 && gy >= d.rows[0] && gy <= d.rows[1] + 1) {
-          state.selectedTruckId = null;
-          state.selectedSlot = { kind: 'DOCK_IN', id: d.id };
-          if (onSelectCallback) onSelectCallback({ kind: 'DOCK_IN', id: d.id });
-          return;
-        }
-      }
-      for (let i = 0; i < state.docksOut.length; i++) {
-        const d = state.docksOut[i];
-        if (gx >= 27.8 && gx <= 32 && gy >= d.rows[0] && gy <= d.rows[1] + 1) {
-          state.selectedTruckId = null;
-          state.selectedSlot = { kind: 'DOCK_OUT', id: d.id };
-          if (onSelectCallback) onSelectCallback({ kind: 'DOCK_OUT', id: d.id });
-          return;
+          return {
+            selection: { kind: 'DOCK_IN', id: d.id },
+            wx: w.x,
+            wy: w.y,
+            truckId: null
+          };
         }
       }
 
+      for (let i = 0; i < state.docksOut.length; i++) {
+        const d = state.docksOut[i];
+        if (gx >= 27.8 && gx <= 32 && gy >= d.rows[0] && gy <= d.rows[1] + 1) {
+          return {
+            selection: { kind: 'DOCK_OUT', id: d.id },
+            wx: w.x,
+            wy: w.y,
+            truckId: null
+          };
+        }
+      }
+
+      // 3. Touch-friendly forgiveness pass outside exact bounds (nearest target wins)
+      if (isTouch) {
+        if (looseTruck) {
+          return {
+            selection: { kind: 'TRUCK', id: looseTruck.id },
+            wx: looseTruck.x * T,
+            wy: looseTruck.y * T,
+            truckId: looseTruck.id
+          };
+        }
+
+        const dockPad = Math.min(1.05, Math.max(0.25, 16 / tilePx));
+        const chargerPad = Math.min(0.85, Math.max(0.22, 14 / tilePx));
+        const bayPad = Math.min(0.45, Math.max(0.15, 10 / tilePx));
+
+        let bestSlot = null;
+        let bestSlotDist = Infinity;
+
+        for (let i = 0; i < state.chargers.length; i++) {
+          const c = state.chargers[i];
+          const dist = distToRect(c.x, c.y, c.w, c.h);
+          if (dist <= chargerPad && dist < bestSlotDist) {
+            bestSlotDist = dist;
+            const pt = clampedWorldPoint(c.x, c.y, c.w, c.h);
+            bestSlot = { selection: { kind: 'CHARGER', id: c.id }, wx: pt.wx, wy: pt.wy, truckId: null };
+          }
+        }
+
+        for (let i = 0; i < state.docksIn.length; i++) {
+          const d = state.docksIn[i];
+          const ry = d.rows[0];
+          const rh = d.rows[1] + 1 - ry;
+          const dist = distToRect(0, ry, 4.2, rh);
+          if (dist <= dockPad && dist < bestSlotDist) {
+            bestSlotDist = dist;
+            const pt = clampedWorldPoint(0, ry, 4.2, rh);
+            bestSlot = { selection: { kind: 'DOCK_IN', id: d.id }, wx: pt.wx, wy: pt.wy, truckId: null };
+          }
+        }
+
+        for (let i = 0; i < state.docksOut.length; i++) {
+          const d = state.docksOut[i];
+          const ry = d.rows[0];
+          const rh = d.rows[1] + 1 - ry;
+          const dist = distToRect(27.8, ry, 4.2, rh);
+          if (dist <= dockPad && dist < bestSlotDist) {
+            bestSlotDist = dist;
+            const pt = clampedWorldPoint(27.8, ry, 4.2, rh);
+            bestSlot = { selection: { kind: 'DOCK_OUT', id: d.id }, wx: pt.wx, wy: pt.wy, truckId: null };
+          }
+        }
+
+        for (let i = 0; i < state.bays.length; i++) {
+          const b = state.bays[i];
+          const dist = distToRect(b.x, b.y, b.w, b.h);
+          if (dist <= bayPad && dist < bestSlotDist) {
+            bestSlotDist = dist;
+            const pt = clampedWorldPoint(b.x, b.y, b.w, b.h);
+            bestSlot = { selection: { kind: 'BAY', id: b.id }, wx: pt.wx, wy: pt.wy, truckId: null };
+          }
+        }
+
+        if (bestSlot) return bestSlot;
+      }
+
+      return null;
+    }
+
+    function triggerDoubleTapZoom(sx, sy, w) {
+      const fit = getFitMetrics();
+      const bounds = getZoomBounds();
+
+      if (cam.scale > fit.scale * 1.25) {
+        startCameraAnim(fit.scale, fit.offsetX, fit.offsetY, false, 0.25);
+        return;
+      }
+
+      const desiredScale = Math.max(fit.scale * 2.1, cam.scale * 1.9);
+      const targetScale = Math.max(bounds.minScale, Math.min(bounds.maxScale, desiredScale));
+      const rawOffsetX = sx - w.x * targetScale;
+      const rawOffsetY = sy - w.y * targetScale;
+      const clamped = clampOffsetsForScale(targetScale, rawOffsetX, rawOffsetY);
+      startCameraAnim(targetScale, clamped.offsetX, clamped.offsetY, true, 0.25);
+    }
+
+    function handleCanvasClick(state, sx, sy, pointerType) {
+      const isTouch = pointerType === 'touch';
+      const w = screenToWorld(sx, sy);
+      const hit = hitTestCanvas(state, w, pointerType);
+
+      if (hit) {
+        lastEmptyTap = null;
+        if (hit.selection.kind === 'TRUCK') {
+          state.selectedTruckId = hit.selection.id;
+          state.selectedSlot = null;
+        } else {
+          state.selectedTruckId = null;
+          state.selectedSlot = hit.selection;
+        }
+        spawnTapRipple(hit.wx, hit.wy, 'SELECT', hit.truckId, isTouch);
+        if (isTouch && KION.Audio && typeof KION.Audio.haptic === 'function') {
+          KION.Audio.haptic('light');
+        }
+        if (onSelectCallback) onSelectCallback(hit.selection);
+        return;
+      }
+
+      // Empty floor tap
       state.selectedTruckId = null;
       state.selectedSlot = null;
       if (onSelectCallback) onSelectCallback(null);
+
+      if (isTouch) {
+        const now = performance.now();
+        if (
+          lastEmptyTap &&
+          now - lastEmptyTap.time <= 280 &&
+          Math.hypot(sx - lastEmptyTap.x, sy - lastEmptyTap.y) < 28
+        ) {
+          lastEmptyTap = null;
+          triggerDoubleTapZoom(sx, sy, w);
+          spawnTapRipple(w.x, w.y, 'ZOOM', null, true);
+          if (KION.Audio && typeof KION.Audio.haptic === 'function') {
+            KION.Audio.haptic('light');
+          }
+          return;
+        }
+        lastEmptyTap = { time: now, x: sx, y: sy };
+      } else {
+        lastEmptyTap = null;
+      }
+
+      spawnTapRipple(w.x, w.y, 'FLOOR', null, isTouch);
     }
 
     function drawPallet(x, y, size, cargoType, angle) {
@@ -414,7 +793,7 @@
       ctx.restore();
     }
 
-    function drawTruck(truck, T, isSelected) {
+    function drawTruck(truck, T, isSelected, selLineW) {
       const px = truck.x * T;
       const py = truck.y * T;
       const brand = KION.DATA.BRANDS[truck.brand] || KION.DATA.BRANDS.LINDE;
@@ -422,10 +801,17 @@
       ctx.save();
       ctx.translate(px, py);
 
-      // Selection ring
+      // Selection ring (screen-consistent crisp stroke even when zoomed out on mobile)
       if (isSelected) {
+        const lw = selLineW || 2;
+        ctx.strokeStyle = 'rgba(12, 16, 21, 0.72)';
+        ctx.lineWidth = lw + 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 21, 0, Math.PI * 2);
+        ctx.stroke();
+
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = lw;
         ctx.beginPath();
         ctx.arc(0, 0, 21, 0, Math.PI * 2);
         ctx.stroke();
@@ -498,7 +884,11 @@
         const rearX = truck.shape === 'counterbalance_heavy' ? -15 : -13;
         ctx.fillStyle = brand.color;
         ctx.beginPath();
-        ctx.roundRect(rearX, -w, 22, w * 2, 4);
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(rearX, -w, 22, w * 2, 4);
+        } else {
+          ctx.rect(rearX, -w, 22, w * 2);
+        }
         ctx.fill();
 
         // Dark rear counterweight accent (signature Linde/STILL look)
@@ -551,30 +941,122 @@
       }
 
       if (truck.status === 'BROKEN') {
+        const alertScale = cam.scale < 0.6 ? Math.min(1.65, 0.6 / cam.scale) : 1;
+        ctx.save();
+        ctx.translate(0, -21);
+        if (alertScale > 1) ctx.scale(alertScale, alertScale);
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
-        ctx.arc(0, -21, 7, 0, Math.PI * 2);
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 10px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('!', 0, -21);
+        ctx.fillText('!', 0, 0);
+        ctx.restore();
       }
 
       ctx.restore();
     }
 
+    function drawTapRipples(state, dt) {
+      if (tapRipples.length === 0) return;
+      const T = KION.DATA.GRID.TILE;
+
+      for (let i = tapRipples.length - 1; i >= 0; i--) {
+        const r = tapRipples[i];
+        r.age += dt;
+        if (r.age >= r.duration) {
+          tapRipples.splice(i, 1);
+          continue;
+        }
+
+        // Track moving forklifts so selection feedback stays locked onto the truck
+        let wx = r.wx;
+        let wy = r.wy;
+        if (r.truckId && state && state.trucks) {
+          for (let t = 0; t < state.trucks.length; t++) {
+            if (state.trucks[t].id === r.truckId) {
+              wx = state.trucks[t].x * T;
+              wy = state.trucks[t].y * T;
+              r.wx = wx;
+              r.wy = wy;
+              break;
+            }
+          }
+        }
+
+        const sx = cam.offsetX + wx * cam.scale;
+        const sy = cam.offsetY + wy * cam.scale;
+        const p = Math.max(0, Math.min(1, r.age / r.duration));
+        const ease = 1 - Math.pow(1 - p, 3);
+        const alpha = (1 - p) * (1 - p);
+
+        ctx.save();
+        if (r.kind === 'SELECT') {
+          const startR = r.isTouch ? 11 : 8;
+          const expandR = r.isTouch ? 20 : 14;
+          const radius = startR + ease * expandR;
+
+          ctx.strokeStyle = 'rgba(236, 242, 248, ' + (alpha * 0.92).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(1.2, 2.2 * (1 - p * 0.4));
+          ctx.beginPath();
+          ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (p < 0.55) {
+            const innerAlpha = (1 - p / 0.55) * 0.58;
+            ctx.strokeStyle = 'rgba(245, 158, 11, ' + innerAlpha.toFixed(3) + ')';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(sx, sy, Math.max(3, startR * 0.55 + ease * 8), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (r.kind === 'ZOOM') {
+          const outerR = 10 + ease * 24;
+          const innerR = 4 + ease * 15;
+          ctx.strokeStyle = 'rgba(236, 242, 248, ' + (alpha * 0.88).toFixed(3) + ')';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, outerR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(16, 185, 129, ' + (alpha * 0.72).toFixed(3) + ')';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(sx, sy, innerR, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const startR = r.isTouch ? 7 : 5;
+          const expandR = r.isTouch ? 15 : 11;
+          const radius = startR + ease * expandR;
+          ctx.strokeStyle = 'rgba(203, 213, 225, ' + (alpha * 0.55).toFixed(3) + ')';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     function render(state, dt) {
       latestState = state;
-      animTime += dt || 0.016;
+      const frameDt = Math.min(0.05, Math.max(0, dt || 0.016));
+      animTime += frameDt;
+      updateCameraAnim(frameDt);
       if (!floorPattern) buildFloorPattern();
+
+      const selLineW = Math.max(2, Math.min(5, 2.2 / cam.scale));
+      const compactView = isCompactViewport();
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = '#0c1015';
       ctx.fillRect(0, 0, viewW, viewH);
 
+      ctx.save();
       ctx.translate(cam.offsetX, cam.offsetY);
       ctx.scale(cam.scale, cam.scale);
 
@@ -655,8 +1137,8 @@
           ctx.fillStyle = 'rgba(30, 41, 59, 0.4)';
           ctx.fillRect(bx + 4, by + 4, bw - 8, bh - 8);
           ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(148, 163, 184, 0.42)';
-          ctx.lineWidth = isSelected ? 2 : 1.5;
-          ctx.setLineDash([6, 5]);
+          ctx.lineWidth = isSelected ? selLineW : 1.5;
+          if (!isSelected) ctx.setLineDash([6, 5]);
           ctx.strokeRect(bx + 4, by + 4, bw - 8, bh - 8);
           ctx.restore();
 
@@ -667,7 +1149,7 @@
           ctx.fillText(bay.id + ' EMPTY', bx + bw * 0.5, by + bh * 0.5 - 8);
           ctx.fillStyle = 'rgba(148, 163, 184, 0.68)';
           ctx.font = '11px sans-serif';
-          ctx.fillText('Click to Build', bx + bw * 0.5, by + bh * 0.5 + 10);
+          ctx.fillText(compactView ? 'Tap to Build' : 'Click to Build', bx + bw * 0.5, by + bh * 0.5 + 10);
           continue;
         }
 
@@ -740,12 +1222,20 @@
           void filledCount;
         }
 
+        if (isSelected) {
+          ctx.save();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = selLineW;
+          ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+          ctx.restore();
+        }
+
         // Bay Header Tag
         const tagY = bay.rowGroup === 'NORTH' ? by - 11 : by + bh + 10;
         ctx.fillStyle = 'rgba(12, 16, 21, 0.88)';
         ctx.fillRect(bx + 10, tagY - 7, bw - 20, 14);
         ctx.strokeStyle = isSelected ? '#ffffff' : spec.color;
-        ctx.lineWidth = isSelected ? 1.8 : 1;
+        ctx.lineWidth = isSelected ? Math.min(3, selLineW) : 1;
         ctx.strokeRect(bx + 10, tagY - 7, bw - 20, 14);
         ctx.fillStyle = '#e2e8f0';
         ctx.font = 'bold 10px ui-monospace, monospace';
@@ -770,8 +1260,8 @@
         if (!chg.type) {
           ctx.save();
           ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(148, 163, 184, 0.28)';
-          ctx.lineWidth = isSelected ? 2 : 1.2;
-          ctx.setLineDash([5, 5]);
+          ctx.lineWidth = isSelected ? selLineW : 1.2;
+          if (!isSelected) ctx.setLineDash([5, 5]);
           ctx.strokeRect(cx + 4, cy + 4, cw - 8, ch - 8);
           ctx.restore();
           ctx.fillStyle = 'rgba(148, 163, 184, 0.48)';
@@ -787,7 +1277,7 @@
         ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
         ctx.fillRect(cx + 2, cy + 2, cw - 4, ch - 4);
         ctx.strokeStyle = isSelected ? '#ffffff' : cSpec.color;
-        ctx.lineWidth = isSelected ? 2 : 1.2;
+        ctx.lineWidth = isSelected ? selLineW : 1.2;
         ctx.strokeRect(cx + 2, cy + 2, cw - 4, ch - 4);
 
         for (let p = 0; p < chg.portCols.length; p++) {
@@ -856,8 +1346,8 @@
             // Open dock leveler plate
             ctx.fillStyle = '#334155';
             ctx.fillRect(dx + 2, dy + 2, T - 4, dh - 4);
-            ctx.strokeStyle = isInbound ? '#3b82f6' : '#10b981';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = isSelected ? '#ffffff' : (isInbound ? '#3b82f6' : '#10b981');
+            ctx.lineWidth = isSelected ? selLineW : 2;
             ctx.strokeRect(dx + 2, dy + 2, T - 4, dh - 4);
 
             // Hazard stripes
@@ -875,7 +1365,7 @@
             ctx.fillStyle = '#1e2530';
             ctx.fillRect(dx + 4, dy + 4, T - 8, dh - 8);
             ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(148, 163, 184, 0.35)';
-            ctx.lineWidth = isSelected ? 2 : 1;
+            ctx.lineWidth = isSelected ? selLineW : 1;
             ctx.strokeRect(dx + 4, dy + 4, T - 8, dh - 8);
             ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
             ctx.font = 'bold 9px ui-monospace, monospace';
@@ -892,25 +1382,33 @@
       // 8. Forklifts & AGVs
       for (let i = 0; i < state.trucks.length; i++) {
         const trk = state.trucks[i];
-        drawTruck(trk, T, state.selectedTruckId === trk.id);
+        drawTruck(trk, T, state.selectedTruckId === trk.id, selLineW);
       }
 
-      // 9. World-space Floating Popups
+      // 9. World-space Floating Popups (boost readability gently when zoomed out on mobile)
+      const popScale = cam.scale < 0.65 ? Math.min(1.85, 0.65 / cam.scale) : 1;
       for (let i = 0; i < state.popups.length; i++) {
         const pop = state.popups[i];
         const alpha = Math.max(0, Math.min(1, pop.life / pop.maxLife));
         ctx.save();
         ctx.globalAlpha = alpha;
+        ctx.translate(pop.x * T, pop.y * T);
+        if (popScale > 1) ctx.scale(popScale, popScale);
         ctx.font = 'bold 12px ui-monospace, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(12, 16, 21, 0.82)';
+        ctx.fillStyle = 'rgba(12, 16, 21, 0.86)';
         const w = ctx.measureText(pop.text).width + 10;
-        ctx.fillRect(pop.x * T - w * 0.5, pop.y * T - 9, w, 18);
+        ctx.fillRect(-w * 0.5, -9, w, 18);
         ctx.fillStyle = pop.color;
-        ctx.fillText(pop.text, pop.x * T, pop.y * T);
+        ctx.fillText(pop.text, 0, 0);
         ctx.restore();
       }
+
+      ctx.restore();
+
+      // 10. Screen-space crisp tap feedback rings
+      drawTapRipples(state, frameDt);
 
       ctx.restore();
     }

@@ -2806,7 +2806,10 @@
   function readRawStorage() {
     try {
       let raw = null;
-      if (window.AndroidHost && typeof window.AndroidHost.loadState === 'function') {
+      if (window.AppleHost && typeof window.AppleHost.loadState === 'function') {
+        raw = window.AppleHost.loadState();
+      }
+      if (!raw && window.AndroidHost && typeof window.AndroidHost.loadState === 'function') {
         raw = window.AndroidHost.loadState();
       }
       if (!raw) {
@@ -2821,6 +2824,11 @@
   function writeRawStorage(serialized) {
     try {
       localStorage.setItem(SAVE_KEY, serialized);
+    } catch (_) {}
+    try {
+      if (window.AppleHost && typeof window.AppleHost.saveState === 'function') {
+        window.AppleHost.saveState(serialized);
+      }
     } catch (_) {}
     try {
       if (window.AndroidHost && typeof window.AndroidHost.saveState === 'function') {

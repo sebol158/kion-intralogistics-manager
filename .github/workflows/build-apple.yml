@@ -1,0 +1,75 @@
+name: Build Apple Apps (iOS & macOS)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'icons/**'
+      - 'ios/**'
+      - '.github/workflows/build-apple.yml'
+  workflow_dispatch:
+
+jobs:
+  build-apple:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Sync web assets and generate Xcode project
+        working-directory: ios
+        run: |
+          chmod +x sync_www.sh
+          ./sync_www.sh
+          xcodegen generate
+
+      - name: Build iOS (unsigned device app -> .ipa)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project KIONWarehouse.xcodeproj \
+            -scheme KIONWarehouse-iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p dist/Payload
+          cp -R "build/ios/Build/Products/Release-iphoneos/KION Warehouse.app" dist/Payload/
+          (cd dist && zip -qr KION-Intralogistics-Manager-iOS-unsigned.ipa Payload)
+
+      - name: Build macOS (.app -> .zip)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project KIONWarehouse.xcodeproj \
+            -scheme KIONWarehouse-macOS \
+            -configuration Release \
+            -derivedDataPath build/macos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p dist/macos
+          cp -R "build/macos/Build/Products/Release/KION Warehouse.app" dist/macos/
+          (cd dist/macos && zip -qr ../KION-Intralogistics-Manager-macOS.zip "KION Warehouse.app")
+
+      - name: Upload iOS unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KION-Intralogistics-Manager-iOS-unsigned-ipa
+          path: ios/dist/KION-Intralogistics-Manager-iOS-unsigned.ipa
+
+      - name: Upload macOS app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KION-Intralogistics-Manager-macOS-app
+          path: ios/dist/KION-Intralogistics-Manager-macOS.zip
